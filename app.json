@@ -7,7 +7,8 @@
     "scheme": "gymapp",
     "userInterfaceStyle": "dark",
     "android": {
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.GymApp"
     },
     "web": {
       "output": "static"

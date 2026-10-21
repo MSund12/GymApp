@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DatePicker } from '@/components/date-picker';
-import { ImportWeightsButton } from '@/components/import-weights-button';
+import { WeightHistoryRow } from '@/components/weight-history-row';
 import { colors } from '@/constants/theme';
 import { WeightChart } from '@/components/weight-chart';
 import { useWeightHistory } from '@/hooks/use-weight-history';
@@ -11,6 +12,7 @@ import { displayWeight, formatDate, isValidDate, parseWeight, today, upsertEntry
 
 export default function HomeScreen() {
   const history = useWeightHistory();
+  const { editDate } = useLocalSearchParams<{ editDate?: string }>();
   const list = useRef<FlatList<WeightEntry>>(null);
   const insets = useSafeAreaInsets();
   const [weight, setWeight] = useState('');
@@ -19,6 +21,22 @@ export default function HomeScreen() {
   const [formError, setFormError] = useState('');
   const latest = history.entries[history.entries.length - 1];
   const updating = history.entries.some((entry) => entry.date === date);
+  const recentEntries = history.entries.slice(-6).reverse();
+
+  const editEntry = useCallback((entry: WeightEntry) => {
+    setDate(entry.date);
+    setWeight(displayWeight(entry.kilograms, history.unit).toFixed(2));
+    setMessage('Edit the entry below, then tap Update weight.');
+    setFormError('');
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [history.unit]);
+
+  useFocusEffect(useCallback(() => {
+    if (!history.ready || typeof editDate !== 'string') return;
+    const entry = history.entries.find((item) => item.date === editDate);
+    router.setParams({ editDate: undefined });
+    if (entry) editEntry(entry);
+  }, [editDate, history.ready, history.entries, editEntry]));
 
   function saveEntry() {
     setMessage('');
@@ -52,7 +70,7 @@ export default function HomeScreen() {
   return (
     <FlatList
       ref={list}
-      data={[...history.entries].reverse()}
+      data={recentEntries}
       keyExtractor={(entry) => entry.date}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
@@ -146,45 +164,28 @@ export default function HomeScreen() {
             {message ? <Text selectable accessibilityLiveRegion="polite" style={styles.success}>{message}</Text> : null}
           </View>
 
-          <View style={{ gap: 12 }}>
-            <View style={styles.historyHeading}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>History</Text>
-              <Text style={styles.muted}>{history.entries.length} {history.entries.length === 1 ? 'entry' : 'entries'}</Text>
-            </View>
-            <ImportWeightsButton />
+          <View style={styles.historyHeading}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Recent logs</Text>
+            <Link href="/history" asChild>
+              <Pressable accessibilityRole="link" style={styles.historyAction}>
+                <Text style={styles.link}>View all</Text>
+              </Pressable>
+            </Link>
           </View>
         </View>
       }
-      ListEmptyComponent={<Text style={styles.emptyHistory}>Your saved weigh-ins will appear here.</Text>}
+      ListEmptyComponent={<Text style={styles.emptyHistory}>{history.ready ? 'Your saved weigh-ins will appear here.' : 'Loading your history…'}</Text>}
       renderItem={({ item }) => (
-        <View style={styles.historyRow}>
-          <View style={styles.historyCopy}>
-            <Text selectable style={styles.entryDate}>{formatDate(item.date)}</Text>
-            <Text selectable style={styles.entryWeight}>{displayWeight(item.kilograms, history.unit).toFixed(2)} {history.unit}</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Edit weight for ${formatDate(item.date)}`}
-            onPress={() => {
-              setDate(item.date);
-              setWeight(displayWeight(item.kilograms, history.unit).toFixed(2));
-              setMessage('Edit the entry below, then tap Update weight.');
-              setFormError('');
-              list.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-            style={styles.historyAction}
-          ><Text style={styles.link}>Edit</Text></Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Delete weight for ${formatDate(item.date)}`}
-            onPress={() => {
-              if (history.save({ unit: history.unit, entries: history.entries.filter((entry) => entry.date !== item.date) })) {
-                setMessage('Entry deleted.');
-              }
-            }}
-            style={styles.historyAction}
-          ><Text style={styles.deleteText}>Delete</Text></Pressable>
-        </View>
+        <WeightHistoryRow
+          entry={item}
+          unit={history.unit}
+          onEdit={() => editEntry(item)}
+          onDelete={() => {
+            if (history.save({ unit: history.unit, entries: history.entries.filter((entry) => entry.date !== item.date) })) {
+              setMessage('Entry deleted.');
+            }
+          }}
+        />
       )}
       ListFooterComponent={<Text style={styles.footer}>Saved on this device.</Text>}
     />
@@ -222,13 +223,8 @@ const styles = StyleSheet.create({
   errorBox: { padding: 14, backgroundColor: colors.errorSurface, borderRadius: 12 },
   retryButton: { minHeight: 44, justifyContent: 'center' },
   historyHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 4 },
-  historyRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
-  historyCopy: { flex: 1, minWidth: 110, gap: 4 },
-  entryDate: { fontSize: 13, color: colors.muted },
-  entryWeight: { fontSize: 16, color: colors.text, fontWeight: '600', fontVariant: ['tabular-nums'] },
   historyAction: { minWidth: 50, minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
   link: { fontSize: 13, fontWeight: '600', color: colors.accent },
-  deleteText: { color: colors.error, fontSize: 13 },
   emptyHistory: { color: colors.muted, fontSize: 13, paddingVertical: 20 },
   footer: { color: colors.muted, textAlign: 'center', paddingVertical: 24, fontSize: 11 },
 });
