@@ -3,6 +3,7 @@ import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DatePicker } from '@/components/date-picker';
+import { ImportWeightsButton } from '@/components/import-weights-button';
 import { colors } from '@/constants/theme';
 import { WeightChart } from '@/components/weight-chart';
 import { useWeightHistory } from '@/hooks/use-weight-history';
@@ -145,9 +146,12 @@ export default function HomeScreen() {
             {message ? <Text selectable accessibilityLiveRegion="polite" style={styles.success}>{message}</Text> : null}
           </View>
 
-          <View style={styles.historyHeading}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>History</Text>
-            <Text style={styles.muted}>{history.entries.length} {history.entries.length === 1 ? 'entry' : 'entries'}</Text>
+          <View style={{ gap: 12 }}>
+            <View style={styles.historyHeading}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>History</Text>
+              <Text style={styles.muted}>{history.entries.length} {history.entries.length === 1 ? 'entry' : 'entries'}</Text>
+            </View>
+            <ImportWeightsButton />
           </View>
         </View>
       }
