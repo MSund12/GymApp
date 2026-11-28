@@ -29,6 +29,13 @@ Run lint and typecheck before declaring any task done.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
+## Exercise catalog and future workout logging
+
+- Give each equipment type its own catalog entry. Store grip and cable fly direction as variants of one exercise. When implementing workout logging, show the available variants and save the selected variant ID for each set alongside the exercise ID.
+- Hide the weight selector for entries with `equipment: 'bodyweight'` or whose only load mode is `bodyweight`. Reserve the Bodyweight equipment label for exercises with no configurable load.
+- Use the catalog's `loadModes` for exercises with configurable bodyweight resistance. A bodyweight set needs no weight entry. For added weight, record the amount added. For machine assistance, record the amount of bodyweight offset. Save the mode and amount per set so assistance can be interpreted as a reduction in resistance.
+- Preserve exercise IDs and variant IDs when changing display names.
+
 ## Building with EAS
 
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
