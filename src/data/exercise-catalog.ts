@@ -98,6 +98,8 @@ export type Exercise = {
   readonly equipmentDetail?: string;
   readonly attachment?: Attachment;
   readonly variants?: readonly [ExerciseVariant, ...ExerciseVariant[]];
+  // Muscle contribution weights are 1 per primary, 0.5 for the second primary,
+  // and 0.25 per secondary. The same weights apply to variant overrides.
   readonly primaryMuscles: readonly [Muscle, ...Muscle[]];
   readonly secondPrimaryMuscle?: Muscle;
   readonly secondaryMuscles: readonly Muscle[];

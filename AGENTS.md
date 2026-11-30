@@ -31,6 +31,7 @@ Run lint and typecheck before declaring any task done.
 
 ## Exercise catalog and future workout logging
 
+- When calculating muscle contributions, apply a weight of 1 to each primary muscle, 0.5 to the second primary muscle, and 0.25 to each secondary muscle.
 - Give each equipment type its own catalog entry. Store grip and cable fly direction as variants of one exercise. When implementing workout logging, show the available variants and save the selected variant ID for each set alongside the exercise ID.
 - Hide the weight selector for entries with `equipment: 'bodyweight'` or whose only load mode is `bodyweight`. Reserve the Bodyweight equipment label for exercises with no configurable load.
 - Use the catalog's `loadModes` for exercises with configurable bodyweight resistance. A bodyweight set needs no weight entry. For added weight, record the amount added. For machine assistance, record the amount of bodyweight offset. Save the mode and amount per set so assistance can be interpreted as a reduction in resistance.
