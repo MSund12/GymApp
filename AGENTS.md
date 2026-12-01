@@ -1,5 +1,13 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Implementation plan
+
+Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) when working on or discussing the Gym App implementation plan. Its numbered steps are the reference for implementation slices and verification.
+
+## Design and user flows
+
+When designing or implementing app screens, interactions, or navigation, follow the designs and user flows in [Gym App Design in Figma](https://www.figma.com/design/uHHCm8SXp7VKCsy5htFwvP/Gym-App-Design?node-id=0-1&p=f&t=kfnjZUXo4xTUB70p-0).
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
