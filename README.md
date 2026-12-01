@@ -1,6 +1,6 @@
 ## Gym App
 
-Import previous weigh-ins using **Import CSV** in History. Use these columns:
+In **Weight**, tap **View all** under **Recent logs**, then tap **Import CSV**. Use the CSV format below.
 
 ```csv
 Date,Weight (kg)

@@ -1,9 +1,10 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
 
 export default function TabLayout() {
-  return (
+  const tabs = (
     <NativeTabs
       backgroundColor={colors.surface}
       tintColor={colors.accent}
@@ -16,14 +17,25 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="weight">
+        <NativeTabs.Trigger.Icon sf="scalemass.fill" md="monitor_weight" />
+        <NativeTabs.Trigger.Label>Weight</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="workouts">
         <NativeTabs.Trigger.Icon sf="dumbbell.fill" md="fitness_center" />
         <NativeTabs.Trigger.Label>Workouts</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="history">
-        <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
-        <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
     </NativeTabs>
   );
+
+  if (Platform.OS === 'web') {
+    return <View style={styles.webTabs}>{tabs}</View>;
+  }
+
+  return tabs;
 }
+
+const styles = StyleSheet.create({
+  // Expo Router positions the web tab bar at the top of the viewport.
+  webTabs: { flex: 1, paddingTop: 64, backgroundColor: colors.background },
+});
