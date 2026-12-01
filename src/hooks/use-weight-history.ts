@@ -2,7 +2,7 @@ import 'expo-sqlite/localStorage/install';
 
 import { useSyncExternalStore } from 'react';
 
-import { readWeightData, type WeightData, type WeightEntry } from '@/utils/weight';
+import { readWeightData, upsertEntry, type WeightData, type WeightEntry, type WeightUnit } from '@/utils/weight';
 import { mergeWeightEntries } from '@/utils/weight-csv';
 
 const STORAGE_KEY = 'gymapp.weight-history.v1';
@@ -45,7 +45,19 @@ function save(data: WeightData) {
 
 export function useWeightHistory() {
   const state = useSyncExternalStore(subscribe, () => snapshot, () => initialSnapshot);
-  return { ...state.data, ready: state.ready, error: state.error, save, reload: load, importEntries };
+  return { ...state.data, ready: state.ready, error: state.error, reload: load, saveEntry, removeEntry, setUnit, importEntries };
+}
+
+function saveEntry(entry: WeightEntry) {
+  return save({ ...snapshot.data, entries: upsertEntry(snapshot.data.entries, entry) });
+}
+
+function removeEntry(date: string) {
+  return save({ ...snapshot.data, entries: snapshot.data.entries.filter((entry) => entry.date !== date) });
+}
+
+function setUnit(unit: WeightUnit) {
+  return save({ ...snapshot.data, unit });
 }
 
 function importEntries(entries: WeightEntry[]) {

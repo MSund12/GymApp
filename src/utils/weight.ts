@@ -8,6 +8,21 @@ export function today() {
   return localDateKey(new Date());
 }
 
+export function lastFourWeeks(entries: WeightEntry[], through: string) {
+  const start = new Date(`${through}T12:00:00`);
+  start.setDate(start.getDate() - 28);
+  const firstDate = localDateKey(start);
+  return entries.filter(({ date }) => date >= firstDate && date <= through);
+}
+
+export function fourWeekChange(entries: WeightEntry[], unit: WeightUnit) {
+  if (entries.length < 2) return null;
+  const change = displayWeight(entries[entries.length - 1].kilograms - entries[0].kilograms, unit);
+  const rounded = Number(change.toFixed(1));
+  const sign = rounded < 0 ? '−' : rounded > 0 ? '+' : '';
+  return `${sign}${Math.abs(rounded).toFixed(1)} ${unit} in 4 weeks`;
+}
+
 export function localDateKey(date: Date) {
   return `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -59,8 +74,12 @@ export function chartSeries(entries: WeightEntry[], unit: WeightUnit) {
   if (!entries.length) return null;
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
   const values = sorted.map((entry) => displayWeight(entry.kilograms, unit));
-  const lowest = Math.min(...values);
-  const highest = Math.max(...values);
+  let lowest = values[0];
+  let highest = values[0];
+  for (const value of values) {
+    lowest = Math.min(lowest, value);
+    highest = Math.max(highest, value);
+  }
   const padding = Math.max((highest - lowest) * 0.15, 1);
   const min = Math.max(0, Math.floor((lowest - padding) * 10) / 10);
   const max = Math.ceil((highest + padding) * 10) / 10;
@@ -77,8 +96,8 @@ export function chartSeries(entries: WeightEntry[], unit: WeightUnit) {
   };
 }
 
-export function formatDate(date: string) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
-    month: 'short', day: 'numeric', year: 'numeric',
-  });
+export function formatDate(date: string, options: Intl.DateTimeFormatOptions = {
+  month: 'short', day: 'numeric', year: 'numeric',
+}) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options);
 }

@@ -5,19 +5,33 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
 
+const navigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: colors.accent,
+    background: colors.background,
+    card: colors.surface,
+    text: colors.text,
+    border: colors.border,
+  },
+};
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={DarkTheme}>
+      <ThemeProvider value={navigationTheme}>
         <StatusBar style="light" />
         <Stack screenOptions={{
-          title: 'GymApp',
+          title: 'Bodyweight',
+          headerTitleAlign: 'center',
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
+          headerTitleStyle: { color: colors.text },
+          headerTintColor: colors.icon,
           contentStyle: { backgroundColor: colors.background },
         }}>
-          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>

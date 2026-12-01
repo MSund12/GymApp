@@ -1,6 +1,6 @@
 ## Gym App
 
-Import previous weigh-ins using **Import CSV** in History. Use these columns:
+To import previous weigh-ins, open **Weight**, go to **Weight history**, and choose **Import CSV**. Use these columns:
 
 ```csv
 Date,Weight (kg)

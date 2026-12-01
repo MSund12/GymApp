@@ -1,0 +1,97 @@
+import { Link, router } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { WeighInCard } from '@/components/weigh-in-card';
+import { WeightChart } from '@/components/weight-chart';
+import { WeightHistoryRow } from '@/components/weight-history-row';
+import { WeightStorageError, WeightUnitPicker, weightStyles } from '@/components/weight-ui';
+import { colors } from '@/constants/theme';
+import { useLocalToday } from '@/hooks/use-local-today';
+import { useWeightHistory } from '@/hooks/use-weight-history';
+import { displayWeight, formatDate, fourWeekChange, lastFourWeeks } from '@/utils/weight';
+
+export default function WeightScreen() {
+  const history = useWeightHistory();
+  const date = useLocalToday();
+  const latest = history.entries.at(-1);
+  const change = date ? fourWeekChange(lastFourWeeks(history.entries, date), history.unit) : null;
+  const recentEntries = history.entries.slice(-2).reverse();
+
+  return (
+    <ScrollView
+      style={weightStyles.screen}
+      contentContainerStyle={[weightStyles.content, styles.content]}
+      contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
+      <Text accessibilityRole="header" style={weightStyles.title}>Weight tracker</Text>
+      <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
+      {history.ready ? (
+        <>
+          {latest ? (
+            <View style={[weightStyles.card, styles.summary]}>
+              <View style={styles.row}>
+                <Text style={styles.eyebrow}>LATEST WEIGHT</Text>
+                <WeightUnitPicker unit={history.unit} onChange={history.setUnit} />
+              </View>
+              <Text style={[weightStyles.value, styles.value]}>
+                {displayWeight(latest.kilograms, history.unit).toFixed(2)}{' '}
+                <Text style={styles.unit}>{history.unit}</Text>
+              </Text>
+              <View style={styles.row}>
+                <Text style={styles.date}>{formatDate(latest.date)}</Text>
+                {change && <Text style={styles.badge}>{change}</Text>}
+              </View>
+              {history.entries.length > 1 ? (
+                <WeightChart entries={history.entries} unit={history.unit} />
+              ) : <Text style={weightStyles.muted}>Log another weigh-in to see your trend.</Text>}
+            </View>
+          ) : (
+            <View style={[weightStyles.card, styles.empty]}>
+              <View style={styles.row}>
+                <Text accessibilityRole="header" style={weightStyles.heading}>No weigh-ins yet</Text>
+                <WeightUnitPicker unit={history.unit} onChange={history.setUnit} />
+              </View>
+              <Text style={weightStyles.muted}>Log your first weight to start tracking your trend.</Text>
+            </View>
+          )}
+          {date && <WeighInCard history={history} today={date} />}
+          {latest ? (
+            <View style={styles.recents}>
+              <View style={styles.row}>
+                <Text accessibilityRole="header" style={weightStyles.heading}>Recent weigh-ins</Text>
+                <Link href="/weight/history" push style={[weightStyles.link, styles.details]}>View all</Link>
+              </View>
+              {recentEntries.map((entry) => (
+                <WeightHistoryRow
+                  key={entry.date}
+                  entry={entry}
+                  unit={history.unit}
+                  onEdit={() => router.push({ pathname: '/weigh-in', params: { date: entry.date } })}
+                />
+              ))}
+            </View>
+          ) : (
+            <Link href="/weight/history" push style={[weightStyles.link, styles.details]}>Weight history and CSV import</Link>
+          )}
+        </>
+      ) : (!history.error && <Text style={weightStyles.muted}>Loading your weigh-ins…</Text>)}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: 20, paddingBottom: 24 },
+  summary: { gap: 8 },
+  empty: { gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  eyebrow: { color: colors.onBlue, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
+  value: { fontSize: 40 },
+  unit: { fontWeight: '500', fontSize: 18, color: colors.onBlue },
+  date: { color: colors.onBlue, fontSize: 13 },
+  badge: { color: colors.onBlue, backgroundColor: colors.badge, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, fontWeight: '500' },
+  recents: { gap: 6 },
+  details: { paddingVertical: 12 },
+});

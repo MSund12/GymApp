@@ -7,18 +7,18 @@ export default function TabLayout() {
     <NativeTabs
       backgroundColor={colors.surface}
       tintColor={colors.accent}
-      iconColor={{ default: colors.muted, selected: colors.accent }}
+      iconColor={{ default: colors.icon, selected: colors.accent }}
       labelStyle={{ default: { color: colors.muted }, selected: { color: colors.accent } }}
-      indicatorColor={colors.selected}
+      indicatorColor={colors.control}
       disableTransparentOnScrollEdge
     >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="history">
-        <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
-        <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="weight">
+        <NativeTabs.Trigger.Icon src={require('../../../assets/weighing-scale.png')} />
+        <NativeTabs.Trigger.Label>Weight</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

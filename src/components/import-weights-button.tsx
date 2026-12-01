@@ -1,9 +1,9 @@
-import { Button, Host } from '@expo/ui';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { weightStyles } from '@/components/weight-ui';
 import { colors } from '@/constants/theme';
 import { useWeightHistory } from '@/hooks/use-weight-history';
 import { parseWeightCsv } from '@/utils/weight-csv';
@@ -53,17 +53,17 @@ export function ImportWeightsButton() {
 
   return (
     <View style={{ gap: 8 }}>
-      <Host matchContents colorScheme="dark" seedColor={colors.accent}>
-        <Button
-          label={importing ? 'Importing…' : 'Import CSV'}
-          variant="outlined"
-          disabled={!history.ready || importing}
-          onPress={importCsv}
-          style={{ height: 48, borderRadius: 12, borderColor: colors.border }}
-        />
-      </Host>
-      <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 20 }}>
-        Columns: Date, Weight (kg). Use YYYY-MM-DD dates. Matching dates are updated; the last row for a date wins.
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !history.ready || importing }}
+        disabled={!history.ready || importing}
+        onPress={importCsv}
+        style={[weightStyles.linkTarget, { alignSelf: 'flex-start' }]}
+      >
+        <Text style={weightStyles.link}>{importing ? 'Importing…' : 'Import CSV'}</Text>
+      </Pressable>
+      <Text style={weightStyles.muted}>
+        Use Date (YYYY-MM-DD) and Weight (kg) columns. Matching dates are updated.
       </Text>
       {error ? <Text selectable accessibilityRole="alert" style={{ color: colors.error, fontSize: 13, lineHeight: 20 }}>{error} No entries were imported.</Text> : null}
       {message ? <Text selectable accessibilityLiveRegion="polite" style={{ color: colors.accent, fontSize: 13, lineHeight: 20 }}>{message}</Text> : null}
