@@ -5,24 +5,34 @@ import { ExercisePicker } from '@/components/exercise-picker';
 import { exerciseCatalog } from '@/data/exercise-catalog';
 
 export default function ExercisePickerScreen() {
-  const { exerciseId } = useLocalSearchParams<{ exerciseId?: string }>();
+  const { exerciseId, pickRequest, added } = useLocalSearchParams<{
+    exerciseId?: string;
+    pickRequest?: string;
+    added?: string;
+  }>();
   const exercise = exerciseCatalog.find((entry) => entry.id === exerciseId && entry.variants);
 
   return (
     <ExercisePicker
       key={exercise?.id ?? 'catalog'}
       exercise={exercise}
+      added={pickRequest ? new Set(added?.split(',')) : undefined}
       onBack={() => {
         if (router.canGoBack()) router.back();
-        else router.replace(exercise ? '/exercise-picker' : '/');
+        else if (exercise) router.replace({ pathname: '/exercise-picker', params: { pickRequest, added } });
+        else router.replace('/');
       }}
       onChooseVariation={(id) => {
         Keyboard.dismiss();
-        router.push({ pathname: '/exercise-picker', params: { exerciseId: id } });
+        router.push({ pathname: '/exercise-picker', params: { exerciseId: id, pickRequest, added } });
       }}
       onSelect={(selection) => {
         Keyboard.dismiss();
-        router.dismissTo({ pathname: '/workouts', params: selection });
+        if (pickRequest) {
+          router.dismissTo({ pathname: '/routine-editor', params: { ...selection, pickRequest } });
+        } else {
+          router.dismissTo('/workouts');
+        }
       }}
     />
   );

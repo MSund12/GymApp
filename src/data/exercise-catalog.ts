@@ -89,6 +89,15 @@ export type ExerciseVariant = {
   readonly secondaryMuscles?: readonly Muscle[];
 };
 
+export type ExerciseSelection = {
+  readonly exerciseId: Exercise['id'];
+  readonly variantId?: ExerciseVariant['id'];
+};
+
+export function exerciseSelectionKey({ exerciseId, variantId }: ExerciseSelection) {
+  return variantId ? `${exerciseId}/${variantId}` : exerciseId;
+}
+
 export type Exercise = {
   readonly id: string;
   readonly name: string;

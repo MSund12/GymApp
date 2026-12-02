@@ -1,31 +1,9 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
 import { type WeightUnit } from '@/utils/weight';
 
-type ActionProps = {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-};
-
-export function WeightAction({ label, onPress, disabled }: ActionProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.action,
-        (pressed || disabled) && styles.dimmed,
-      ]}
-    >
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
-  );
-}
+export { PrimaryAction as WeightAction, PrimaryActionFooter as WeightActionFooter } from '@/components/primary-action';
 
 type WeightInputProps = {
   unit: WeightUnit;
@@ -54,18 +32,6 @@ export function WeightInput({ unit, value, onChange, onSubmit }: WeightInputProp
           style={styles.weightInput}
         />
         <Text style={styles.inputUnit}>{unit}</Text>
-      </View>
-    </View>
-  );
-}
-
-export function WeightActionFooter(props: ActionProps) {
-  const { bottom } = useSafeAreaInsets();
-
-  return (
-    <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>
-      <View style={styles.footerContent}>
-        <WeightAction {...props} />
       </View>
     </View>
   );
@@ -128,9 +94,6 @@ export const weightStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  action: { minHeight: 48, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 10 },
-  actionText: { color: colors.onAccent, fontSize: 15, fontWeight: '500', textAlign: 'center' },
-  dimmed: { opacity: 0.6 },
   weightInput: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 8, color: colors.text, fontSize: 16, fontVariant: ['tabular-nums'] },
   inputUnit: { color: colors.muted, fontSize: 12 },
   units: { flexDirection: 'row', gap: 4 },
@@ -139,6 +102,4 @@ const styles = StyleSheet.create({
   selectedUnit: { backgroundColor: colors.primary },
   selectedUnitText: { color: colors.onAccent },
   errorBox: { backgroundColor: colors.errorSurface, borderRadius: 12, padding: 14 },
-  footer: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 },
-  footerContent: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22 },
 });

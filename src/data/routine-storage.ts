@@ -78,6 +78,15 @@ function readRoutine(row: RoutineRow): Routine {
   return { id: row.id, name: row.name, ...details };
 }
 
+export async function createRoutine(routine: Omit<Routine, 'id'>): Promise<void> {
+  const { weekdays, exercises } = readRoutineDetails(routine.weekdays, routine.exercises);
+  const database = await getDatabase();
+  await database.runAsync(`
+    INSERT INTO routines (id, name, weekdays_json, exercises_json)
+    VALUES (lower(hex(randomblob(16))), ?, ?, ?)
+  `, [routine.name, JSON.stringify(weekdays), JSON.stringify(exercises)]);
+}
+
 export async function saveRoutine(routine: Routine): Promise<void> {
   const { weekdays, exercises } = readRoutineDetails(routine.weekdays, routine.exercises);
   const parameters = [routine.id, routine.name, JSON.stringify(weekdays), JSON.stringify(exercises)];
