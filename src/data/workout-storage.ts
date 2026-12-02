@@ -1,7 +1,8 @@
 import { isValidDate } from '../utils/weight';
 import { getGymDatabase } from './gym-database';
-import { isRoutineExerciseList } from './routine';
-import type { WorkoutDraft, WorkoutExercise, WorkoutRecord, WorkoutRoutineSnapshot } from './workout';
+import { isRoutineExerciseList, type Routine } from './routine';
+import { getRoutine } from './routine-storage';
+import type { WorkoutDraft, WorkoutExercise, WorkoutRecord, WorkoutRoutineSnapshot, WorkoutSet } from './workout';
 
 type WorkoutRow = {
   id: string;
@@ -14,6 +15,28 @@ type WorkoutRow = {
 };
 
 type Completion = Pick<WorkoutRecord, 'finishedAt' | 'localDate'>;
+
+export class WorkoutAlreadyOpenError extends Error {
+  readonly draft: WorkoutDraft;
+
+  constructor(draft: WorkoutDraft) {
+    super('A workout draft is already open.');
+    this.name = 'WorkoutAlreadyOpenError';
+    this.draft = draft;
+  }
+}
+
+const openDraftsQuery = 'SELECT * FROM workouts WHERE finished_at IS NULL ORDER BY started_at DESC, id';
+const pendingWrites = new Map<WorkoutDraft['id'], Promise<unknown>>();
+
+function queueWorkoutWrite<T>(id: WorkoutDraft['id'], write: () => Promise<T>): Promise<T> {
+  const previous = pendingWrites.get(id);
+  const pending = previous ? previous.then(write, write) : write();
+  pendingWrites.set(id, pending);
+  return pending.finally(() => {
+    if (pendingWrites.get(id) === pending) pendingWrites.delete(id);
+  });
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -109,8 +132,52 @@ async function writeWorkout(workout: WorkoutDraft, completion?: Completion) {
   ]);
 }
 
+export async function startRoutineWorkout(routineId: Routine['id']): Promise<WorkoutDraft | null> {
+  const routine = await getRoutine(routineId);
+  if (!routine) return null;
+
+  const plan = { name: routine.name, exercises: routine.exercises };
+  const exercises: WorkoutExercise[] = plan.exercises.map(({ exerciseId, variantId, targetWorkingSets }) => ({
+    exerciseId,
+    variantId,
+    sets: Array.from({ length: targetWorkingSets }, (): WorkoutSet => ({ kind: 'working', variantId })),
+  }));
+  const database = await getGymDatabase();
+  // Check for an open draft in the insert so concurrent starts cannot pass the guard together.
+  const row = await database.getFirstAsync<WorkoutRow>(`
+    INSERT INTO workouts (id, started_at, routine_id, routine_json, exercises_json)
+    SELECT lower(hex(randomblob(16))), ?, ?, ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM workouts WHERE finished_at IS NULL)
+    RETURNING *
+  `, Date.now(), routine.id, JSON.stringify(plan), JSON.stringify(exercises));
+  if (row) return readDraft(row);
+
+  const existing = await getActiveWorkoutDraft();
+  if (existing) throw new WorkoutAlreadyOpenError(existing);
+  throw new Error('Could not start the routine workout.');
+}
+
 export async function saveWorkoutDraft(draft: WorkoutDraft): Promise<void> {
-  await writeWorkout(draft);
+  await queueWorkoutWrite(draft.id, () => writeWorkout(draft));
+}
+
+/** Apply an edit to the latest draft and persist it before returning. */
+export function updateWorkoutDraft(
+  id: WorkoutDraft['id'],
+  editExercises: (exercises: WorkoutDraft['exercises']) => WorkoutDraft['exercises'],
+): Promise<WorkoutDraft | null> {
+  return queueWorkoutWrite(id, async () => {
+    const draft = await getWorkoutDraft(id);
+    if (!draft) return null;
+
+    const exercises = readExercises(editExercises(draft.exercises));
+    const database = await getGymDatabase();
+    const row = await database.getFirstAsync<WorkoutRow>(`
+      UPDATE workouts SET exercises_json = ? WHERE id = ? AND finished_at IS NULL
+      RETURNING *
+    `, JSON.stringify(exercises), id);
+    return row ? readDraft(row) : null;
+  });
 }
 
 export async function getWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutDraft | null> {
@@ -123,15 +190,19 @@ export async function getWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutDr
 
 export async function listWorkoutDrafts(): Promise<WorkoutDraft[]> {
   const database = await getGymDatabase();
-  const rows = await database.getAllAsync<WorkoutRow>(
-    'SELECT * FROM workouts WHERE finished_at IS NULL ORDER BY started_at DESC, id',
-  );
+  const rows = await database.getAllAsync<WorkoutRow>(openDraftsQuery);
   return rows.map(readDraft);
+}
+
+export async function getActiveWorkoutDraft(): Promise<WorkoutDraft | null> {
+  const database = await getGymDatabase();
+  const row = await database.getFirstAsync<WorkoutRow>(`${openDraftsQuery} LIMIT 1`);
+  return row ? readDraft(row) : null;
 }
 
 export async function saveWorkout(workout: WorkoutRecord): Promise<WorkoutRecord['id']> {
   const completion = readCompletion(workout.startedAt, workout.finishedAt, workout.localDate);
-  await writeWorkout(workout, completion);
+  await queueWorkoutWrite(workout.id, () => writeWorkout(workout, completion));
   return workout.id;
 }
 
