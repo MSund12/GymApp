@@ -52,3 +52,24 @@ export class WorkoutAlreadyOpenError extends Error {
 export function workoutTitle(workout: WorkoutDraft) {
   return workout.routine?.name || 'Quick workout';
 }
+
+export function pendingWorkoutRoutines(routines: readonly Routine[], savedWorkouts: readonly WorkoutRecord[]) {
+  const completed = new Set(savedWorkouts.flatMap(({ routine }) => routine ? [routine.id] : []));
+  return routines.filter(({ id }) => !completed.has(id));
+}
+
+export function countWorkoutSets(sets: readonly WorkoutSet[], loggedOnly = false) {
+  let working = 0;
+  let warmup = 0;
+  for (const set of sets) {
+    if (loggedOnly && !set.logged) continue;
+    if (set.kind === 'working') working += 1;
+    else warmup += 1;
+  }
+  return { working, warmup };
+}
+
+export function workoutDurationLabel(workout: WorkoutRecord) {
+  const minutes = Math.floor((workout.finishedAt - workout.startedAt) / 60_000);
+  return minutes === 0 ? '<1 min' : `${minutes} min`;
+}

@@ -253,12 +253,13 @@ export async function getWorkout(id: WorkoutRecord['id']): Promise<WorkoutRecord
   return row ? readWorkout(row) : null;
 }
 
-export async function hasSavedWorkoutOn(localDate: string): Promise<boolean> {
+export async function listWorkoutsOn(localDate: WorkoutRecord['localDate']): Promise<WorkoutRecord[]> {
   const database = await getGymDatabase();
-  const row = await database.getFirstAsync(
-    'SELECT 1 FROM workouts WHERE finished_at IS NOT NULL AND local_date = ? LIMIT 1', localDate,
+  const rows = await database.getAllAsync<WorkoutRow>(
+    'SELECT * FROM workouts WHERE finished_at IS NOT NULL AND local_date = ? ORDER BY finished_at DESC, id',
+    localDate,
   );
-  return row !== null;
+  return rows.map(readWorkout);
 }
 
 export async function listWorkouts(): Promise<WorkoutRecord[]> {

@@ -7,7 +7,7 @@ import { workoutExerciseDetails } from '@/components/active-workout-log';
 import { PrimaryAction, PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
-import { workoutTitle, type WorkoutRecord } from '@/data/workout';
+import { countWorkoutSets, workoutDurationLabel, workoutTitle, type WorkoutRecord } from '@/data/workout';
 import { getWorkout } from '@/data/workout-storage';
 import { formatDate } from '@/utils/weight';
 
@@ -33,20 +33,18 @@ function SummaryRow({ name, detail }: { name: string; detail: string }) {
 
 function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
   const { routine } = workout;
-  const exercises = workout.exercises.map((exercise) => {
-    const working = exercise.sets.filter((set) => set.logged && set.kind === 'working').length;
-    const warmup = exercise.sets.filter((set) => set.logged && set.kind === 'warmup').length;
-    return { name: workoutExerciseDetails(exercise).name, working, warmup };
-  }).filter(({ working, warmup }) => working + warmup > 0);
+  const exercises = workout.exercises.map((exercise) => ({
+    name: workoutExerciseDetails(exercise).name,
+    ...countWorkoutSets(exercise.sets, true),
+  })).filter(({ working, warmup }) => working + warmup > 0);
   const totals = exercises.reduce((total, exercise) => ({
     working: total.working + exercise.working,
     warmup: total.warmup + exercise.warmup,
   }), { working: 0, warmup: 0 });
 
-  const minutes = Math.floor((workout.finishedAt - workout.startedAt) / 60_000);
   const quickDetails = [countLabel(exercises.length, 'exercise'), countLabel(totals.working, 'working set')];
   if (totals.warmup) quickDetails.push(countLabel(totals.warmup, 'warm-up set'));
-  quickDetails.push(minutes === 0 ? '<1 min' : `${minutes} min`);
+  quickDetails.push(workoutDurationLabel(workout));
 
   return (
     <>
