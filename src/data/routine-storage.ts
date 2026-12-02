@@ -2,6 +2,8 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 import type { Routine, RoutineExercise, RoutineWeekday } from './routine';
 
+const ROUTINE_SCHEMA_VERSION = 1;
+
 type RoutineRow = {
   id: Routine['id'];
   name: Routine['name'];
@@ -14,14 +16,25 @@ let databasePromise: Promise<SQLiteDatabase> | undefined;
 async function openRoutineDatabase() {
   const database = await openDatabaseAsync('gymapp-routines.db');
   try {
-    await database.execAsync(`
-      CREATE TABLE IF NOT EXISTS routines (
-        id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL,
-        weekdays_json TEXT NOT NULL,
-        exercises_json TEXT NOT NULL
-      )
-    `);
+    await database.withExclusiveTransactionAsync(async (transaction) => {
+      const result = await transaction.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+      const version = result?.user_version;
+      if (version === ROUTINE_SCHEMA_VERSION) return;
+      if (version !== 0) {
+        throw new Error(`Unsupported routine database version ${version ?? 'unknown'}.`);
+      }
+
+      // Version 0 may already contain routines saved before schema versioning.
+      await transaction.execAsync(`
+        CREATE TABLE IF NOT EXISTS routines (
+          id TEXT PRIMARY KEY NOT NULL,
+          name TEXT NOT NULL,
+          weekdays_json TEXT NOT NULL,
+          exercises_json TEXT NOT NULL
+        );
+        PRAGMA user_version = ${ROUTINE_SCHEMA_VERSION};
+      `);
+    });
     return database;
   } catch (error) {
     await database.closeAsync().catch(() => {});
