@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { colors } from '@/constants/theme';
@@ -17,11 +17,11 @@ export function WeightChart({ entries, unit }: Props) {
   const series = chartSeries(entries, unit);
   if (!series || series.points.length < 2) return null;
 
-  const height = 110;
-  const left = 42;
+  const height = 128;
+  const left = 34;
   const right = Math.max(left, width - 4);
   const top = 8;
-  const bottom = height - 5;
+  const bottom = height - 22;
   const points = series.points.map(({ date, x, y }) => ({
     date,
     x: left + x * (right - left),
@@ -30,6 +30,9 @@ export function WeightChart({ entries, unit }: Props) {
   const last = points[points.length - 1];
   const line = points.map(({ x, y }) => `${x},${y}`).join(' ');
   const markers = points.length > 36 ? [last] : points;
+  const center = (left + right) / 2;
+  const middle = points.reduce((closest, point) => Math.abs(point.x - center) < Math.abs(closest.x - center) ? point : closest);
+  const dates = Math.abs(middle.x - center) < (right - left) / 4 ? [points[0], middle, last] : [points[0], last];
 
   return (
     <View
@@ -50,7 +53,7 @@ export function WeightChart({ entries, unit }: Props) {
                   x2={right}
                   y1={y}
                   y2={y}
-                  stroke={colors.border}
+                  stroke={colors.badge}
                   strokeDasharray="3 4"
                 />
               );
@@ -61,9 +64,10 @@ export function WeightChart({ entries, unit }: Props) {
                 x={0}
                 y={top + fraction * (bottom - top) + 3}
                 fill={colors.onBlue}
+                fontFamily="sans-serif"
                 fontSize={10}
               >
-                {(series.max - fraction * (series.max - series.min)).toFixed(1)}
+                {Number((series.max - fraction * (series.max - series.min)).toFixed(2))}
               </SvgText>
             ))}
             <Polygon
@@ -89,19 +93,17 @@ export function WeightChart({ entries, unit }: Props) {
                 stroke={colors.highlight}
               />
             ))}
+            {dates.map((point) => (
+              <SvgText key={point.date} x={point.x} y={height - 5}
+                textAnchor={point === points[0] ? 'start' : point === last ? 'end' : 'middle'}
+                fill={colors.onBlue} fontFamily="sans-serif" fontSize={10}
+              >
+                {formatDate(point.date, { month: 'short', day: 'numeric' })}
+              </SvgText>
+            ))}
           </Svg>
         )}
-      </View>
-      <View style={styles.dates}>
-        <Text style={styles.date}>{formatDate(points[0].date)}</Text>
-        <Text style={[styles.date, styles.endDate]}>{formatDate(last.date)}</Text>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  dates: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 42, gap: 8, paddingTop: 2 },
-  date: { flexShrink: 1, color: colors.onBlue, fontSize: 11 },
-  endDate: { textAlign: 'right' },
-});

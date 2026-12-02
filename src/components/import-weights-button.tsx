@@ -10,7 +10,7 @@ import { parseWeightCsv } from '@/utils/weight-csv';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-export function ImportWeightsButton() {
+export function ImportWeightsButton({ heading }: { heading?: string }) {
   const history = useWeightHistory();
   const pending = useRef(false);
   const [importing, setImporting] = useState(false);
@@ -53,18 +53,17 @@ export function ImportWeightsButton() {
 
   return (
     <View style={{ gap: 8 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !history.ready || importing }}
-        disabled={!history.ready || importing}
-        onPress={importCsv}
-        style={[weightStyles.linkTarget, { alignSelf: 'flex-start' }]}
-      >
-        <Text style={weightStyles.link}>{importing ? 'Importing…' : 'Import CSV'}</Text>
-      </Pressable>
-      <Text style={weightStyles.muted}>
-        Use Date (YYYY-MM-DD) and Weight (kg) columns. Matching dates are updated.
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        {heading ? <Text accessibilityRole="header" style={weightStyles.heading}>{heading}</Text> : <View />}
+        <Pressable
+          accessibilityRole="button"
+          disabled={!history.ready || importing}
+          onPress={importCsv}
+          style={weightStyles.linkTarget}
+        >
+          <Text style={weightStyles.link}>{importing ? 'Importing…' : 'Import CSV'}</Text>
+        </Pressable>
+      </View>
       {error ? <Text selectable accessibilityRole="alert" style={{ color: colors.error, fontSize: 13, lineHeight: 20 }}>{error} No entries were imported.</Text> : null}
       {message ? <Text selectable accessibilityLiveRegion="polite" style={{ color: colors.accent, fontSize: 13, lineHeight: 20 }}>{message}</Text> : null}
     </View>

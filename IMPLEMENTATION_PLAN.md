@@ -48,7 +48,7 @@ Follow the numbered steps in order. Each screen has a build step, and its data p
 
 27. **Build History → Sessions.** Show saved workouts newest first and open the **Workout summary** from a row. Give an empty history a **Start workout** action. Test the empty state and open a saved session from the list.
 28. Add filters to **History → Sessions** for all sessions, a specific routine, and **No routine**. Add a **History** shortcut to each routine in Workouts and verify that it opens the matching filter.
-29. **Build History → Calendar.** Tap a date to see every workout saved that day. Test a date with multiple workouts and open the correct summary from each row.
+29. **Build History → Calendar.** Tap a date to see every workout saved that day. Show the latest session in **Workouts** with shortcuts to its summary and the calendar. Test a date with multiple workouts and open the correct summary from each row and shortcut.
 30. Connect saved workouts on **Home** to the shared **Workout summary** by ID. Verify that the same newly finished workout is immediately available from Home, Sessions, and Calendar.
 31. Show the routine name, saved routine plan, and sets actually logged in **Workout summary**. Edit the source routine and verify that the saved workout still shows its original plan.
 
@@ -56,12 +56,19 @@ Follow the numbered steps in order. Each screen has a build step, and its data p
 
 32. **Build the Progress tab screen.** Show guidance when there are no lift logs. Verify that the tab opens with an empty history.
 33. **Build the Choose a lift screen.** Connect it to **Progress**. Select a lift and verify that the selection is shown when returning to Progress.
-34. Add the top working-set chart to **Progress** using actual logs. Show guidance for a lift with one matching session. Compare sessions by exercise ID, variant, and load mode. Link exercises in **Workout summary** to their progress view and chart points back to the exact workout. Verify that returning to History restores the prior filter.
+34. Add the top working-set chart to **Progress** using actual logs. Show guidance for a lift with one matching session. Compare sessions by exercise ID, variant, and load mode. Link exercises in **Workout summary** and the weight progression shortcut in **Exercise details** to the matching progress view. Link chart points back to the exact workout. Verify that returning to History restores the prior filter.
 
-## 7. Verify before shipping
+## 7. Build the remaining Figma screens
 
-35. Test an upgrade with existing weigh-ins, saved workouts, and an open draft on iOS and Android.
-36. Walk through the first-use flow end to end. Log and update a weigh-in, create and schedule a routine, start it from Home, log a set, finish, and find that exact workout in History.
-37. Check overlapping routines, an unrelated workout with a routine still pending, app restart during a draft, and a save failure.
-38. Check the five-tab layout, long exercise names, larger text, screen readers, and the keyboard on small iOS and Android screens.
-39. Run `npx expo lint` and `npx tsc --noEmit` after each slice. Use the project’s SDK 57 docs for navigation and storage changes. [Expo Router Native Tabs](https://docs.expo.dev/versions/v57.0.0/sdk/router/native-tabs/) · [Expo SQLite](https://docs.expo.dev/versions/v57.0.0/sdk/sqlite/)
+35. **Build the Rest timer screen.** Connect it to the workout log. Support presets, custom durations, countdown, pause and resume, 15-second adjustments, and skipping rest. Show elapsed workout time in the log. Verify that backgrounding and resuming the app preserves the countdown and draft.
+36. **Build the Day note screen.** Open it from **History → Calendar** and save one note per local date in SQLite. Verify editing a note on both a training day and a rest day.
+37. **Build Progress → Muscles.** Show weighted working sets for the selected period in the front and back muscle diagrams and group totals. Use contributions of 1 for each primary muscle, 0.5 for the second primary muscle, and 0.25 for each secondary muscle. Verify the totals from logged working sets and their variants.
+38. **Build Progress → Skills matrix.** Show benchmark lifts by muscle group with the best working-set load and four-week change. Preserve compatible exercise variants and load modes in comparisons. Verify that each benchmark agrees with **Progress → Lifts**.
+
+## 8. Verify before shipping
+
+39. Test an upgrade with existing weigh-ins, saved workouts, and an open draft on iOS and Android.
+40. Walk through the first-use flow end to end. Log and update a weigh-in, create and schedule a routine, start it from Home, log a set, finish, and find that exact workout in History.
+41. Check overlapping routines, an unrelated workout with a routine still pending, app restart during a draft, and a save failure.
+42. Check the five-tab layout, long exercise names, larger text, screen readers, and the keyboard on small iOS and Android screens.
+43. Run `npx expo lint` and `npx tsc --noEmit` after each slice. Use the project’s SDK 57 docs for navigation and storage changes. [Expo Router tabs](https://docs.expo.dev/router/advanced/tabs/) · [Expo SQLite](https://docs.expo.dev/versions/v57.0.0/sdk/sqlite/)

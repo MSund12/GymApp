@@ -37,6 +37,10 @@ export function displayWeight(kilograms: number, unit: WeightUnit) {
   return unit === 'lb' ? kilograms * POUNDS_PER_KILOGRAM : kilograms;
 }
 
+export function formatWeight(kilograms: number, unit: WeightUnit) {
+  return displayWeight(kilograms, unit).toFixed(2).replace(/0$/, '');
+}
+
 export function parseWeight(value: string, unit: WeightUnit) {
   const normalized = value.trim().replace(',', '.');
   if (!/^\d*(?:\.\d{1,2})?$/.test(normalized)) return null;
@@ -80,9 +84,12 @@ export function chartSeries(entries: WeightEntry[], unit: WeightUnit) {
     lowest = Math.min(lowest, value);
     highest = Math.max(highest, value);
   }
-  const padding = Math.max((highest - lowest) * 0.15, 1);
-  const min = Math.max(0, Math.floor((lowest - padding) * 10) / 10);
-  const max = Math.ceil((highest + padding) * 10) / 10;
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(0.1, (highest - lowest) / 2)));
+  const step = [1, 2, 2.5, 5, 10, 20].map((multiple) => multiple * magnitude).find((interval) => (
+    Math.floor(lowest / interval) * interval + interval * 2 >= highest
+  )) ?? 20 * magnitude;
+  const min = Math.floor(lowest / step) * step;
+  const max = min + step * 2;
   const start = Date.parse(sorted[0].date);
   const duration = Date.parse(sorted[sorted.length - 1].date) - start;
   return {
@@ -100,4 +107,8 @@ export function formatDate(date: string, options: Intl.DateTimeFormatOptions = {
   month: 'short', day: 'numeric', year: 'numeric',
 }) {
   return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options);
+}
+
+export function formatWeightDate(date: string) {
+  return formatDate(date, { weekday: 'short', month: 'short', day: 'numeric' });
 }

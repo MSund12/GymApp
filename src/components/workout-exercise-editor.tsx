@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WorkoutSaveError, workoutExerciseDetails } from '@/components/active-workout-log';
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
-import { WorkoutDialog } from '@/components/workout-dialog';
+import { ActionDialog } from '@/components/action-dialog';
 import { colors } from '@/constants/theme';
 import { exerciseLoadModeLabels, type ExerciseVariant } from '@/data/exercise-catalog';
 import type { WorkoutExercise, WorkoutSet } from '@/data/workout';
@@ -223,7 +223,7 @@ export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onCha
         <PrimaryActionFooter label="Done" onPress={onDone} />
       </KeyboardAvoidingView>
       {confirmRemoval && (
-        <WorkoutDialog
+        <ActionDialog
           title="Remove exercise?"
           message="This will remove the exercise and its logged sets from this workout."
           action="Remove exercise"

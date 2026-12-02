@@ -64,7 +64,8 @@ const styles = StyleSheet.create({
   optional: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    minWidth: 44, minHeight: 44, paddingHorizontal: 8, paddingVertical: 8, alignItems: 'center',
+    flexBasis: 44, flexGrow: 1, minWidth: 44, minHeight: 44,
+    paddingHorizontal: 8, paddingVertical: 8, alignItems: 'center',
     justifyContent: 'center', borderRadius: 12, backgroundColor: colors.control,
   },
   selected: { backgroundColor: colors.primary },

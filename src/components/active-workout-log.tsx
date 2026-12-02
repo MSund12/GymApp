@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
-import { WorkoutDialog } from '@/components/workout-dialog';
+import { ActionDialog } from '@/components/action-dialog';
 import { colors } from '@/constants/theme';
 import { equipmentLabels, exerciseCatalog, muscleGroupLabels, muscles } from '@/data/exercise-catalog';
 import { workoutTitle, type WorkoutDraft, type WorkoutExercise } from '@/data/workout';
@@ -61,6 +61,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
         {saveFailed && <WorkoutSaveError onRetry={onRetrySave} />}
         <View style={styles.section}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Exercises</Text>
+          {draft.routine && <Text style={styles.description}>Changes here apply to this workout only.</Text>}
           {draft.exercises.length > 0 ? (
             <View style={styles.list}>
               {draft.exercises.map((entry, index) => {
@@ -107,7 +108,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
         onPress={() => { if (!finishDisabled) setShowReview(true); }}
       />
       {showReview && !finishDisabled && (
-        <WorkoutDialog
+        <ActionDialog
           title="Ready to finish"
           message={[
             readyMessage,

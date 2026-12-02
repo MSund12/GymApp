@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { PrimaryAction } from '@/components/primary-action';
 import { colors } from '@/constants/theme';
 
-export function WorkoutDialog({ title, name, message, action, onConfirm, onCancel }: {
+export function ActionDialog({ title, name, message, action, onConfirm, onCancel }: {
   title: string;
   name?: string;
   message: string;

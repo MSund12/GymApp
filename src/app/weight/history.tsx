@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ImportWeightsButton } from '@/components/import-weights-button';
+import { ScreenHeader } from '@/components/screen-header';
 import { WeightHistoryRow } from '@/components/weight-history-row';
 import { WeightActionFooter, WeightStorageError, weightStyles } from '@/components/weight-ui';
 import { useWeightHistory } from '@/hooks/use-weight-history';
@@ -10,11 +11,12 @@ import { formatDate } from '@/utils/weight';
 
 export default function WeightHistoryScreen() {
   const history = useWeightHistory();
-  const [message, setMessage] = useState('');
   const entries = [...history.entries].reverse();
+  const currentMonth = entries[0] && formatDate(entries[0].date, { month: 'long', year: 'numeric' });
 
   return (
-    <View style={weightStyles.screen}>
+    <SafeAreaView style={weightStyles.screen} edges={['top', 'left', 'right']}>
+      <ScreenHeader title="Bodyweight" onBack={() => router.canGoBack() ? router.back() : router.replace('/weight')} />
       <FlatList
         data={entries}
         keyExtractor={(entry) => entry.date}
@@ -23,9 +25,8 @@ export default function WeightHistoryScreen() {
           <View style={styles.header}>
             <Text accessibilityRole="header" style={weightStyles.title}>Weight history</Text>
             <Text style={weightStyles.muted}>Browse and edit your saved weigh-ins.</Text>
-            <ImportWeightsButton />
+            <ImportWeightsButton heading={currentMonth} />
             <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
-            {message ? <Text accessibilityLiveRegion="polite" style={weightStyles.link}>{message}</Text> : null}
           </View>
         )}
         ListEmptyComponent={(
@@ -36,7 +37,7 @@ export default function WeightHistoryScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         renderItem={({ item, index }) => (
           <View style={styles.group}>
-            {(index === 0 || entries[index - 1].date.slice(0, 7) !== item.date.slice(0, 7)) && (
+            {(index > 0 && entries[index - 1].date.slice(0, 7) !== item.date.slice(0, 7)) && (
               <Text accessibilityRole="header" style={weightStyles.heading}>
                 {formatDate(item.date, { month: 'long', year: 'numeric' })}
               </Text>
@@ -45,22 +46,18 @@ export default function WeightHistoryScreen() {
               entry={item}
               unit={history.unit}
               onEdit={() => router.push({ pathname: '/weigh-in', params: { date: item.date } })}
-              onDelete={() => {
-                setMessage('');
-                if (history.removeEntry(item.date)) setMessage('Entry deleted.');
-              }}
             />
           </View>
         )}
       />
       <WeightActionFooter label="Log weight" onPress={() => router.push('/weigh-in')} disabled={!history.ready} />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: 24 },
-  header: { gap: 8, paddingBottom: 12 },
+  content: { paddingTop: 12, paddingBottom: 24 },
+  header: { gap: 10, paddingBottom: 8 },
   group: { gap: 8 },
   separator: { height: 6 },
 });

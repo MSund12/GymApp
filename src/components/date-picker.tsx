@@ -4,7 +4,7 @@ import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { weightStyles } from '@/components/weight-ui';
 import { colors } from '@/constants/theme';
-import { formatDate, localDateKey, today } from '@/utils/weight';
+import { formatDate, formatWeightDate, localDateKey, today } from '@/utils/weight';
 
 const weekdays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const calendarIcon = require('../../assets/calendar/calendar.svg');
@@ -42,7 +42,7 @@ export function DatePicker({ value, onChange }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Choose date, ${formatDate(value)}`}
-        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         onPress={() => {
           if (!open) {
             Keyboard.dismiss();
@@ -52,7 +52,7 @@ export function DatePicker({ value, onChange }: Props) {
         }}
         style={({ pressed }) => [weightStyles.fieldControl, pressed && styles.dimmed]}
       >
-        <Text style={styles.date}>{value === todayKey ? 'Today' : formatDate(value)}</Text>
+        <Text style={styles.date}>{value === todayKey ? 'Today' : formatWeightDate(value)}</Text>
         <View style={styles.calendarIconSlot}>
           <Image source={calendarIcon} style={styles.calendarIcon} tintColor={colors.accent} />
         </View>
@@ -102,7 +102,8 @@ export function DatePicker({ value, onChange }: Props) {
                     key={column}
                     accessibilityRole="button"
                     accessibilityLabel={formatDate(key)}
-                    accessibilityState={{ selected, disabled }}
+                    aria-selected={selected}
+                    aria-hidden={!inMonth}
                     accessibilityElementsHidden={!inMonth}
                     importantForAccessibility={inMonth ? 'auto' : 'no-hide-descendants'}
                     disabled={disabled}

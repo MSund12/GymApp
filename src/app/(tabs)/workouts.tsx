@@ -1,9 +1,10 @@
 import { Link, router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryAction } from '@/components/primary-action';
-import { WorkoutDialog } from '@/components/workout-dialog';
+import { ActionDialog } from '@/components/action-dialog';
 import { colors } from '@/constants/theme';
 import { routineWeekdayLabels, type Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
@@ -38,7 +39,7 @@ function RoutineCard({ routine, starting, onStart }: { routine: Routine; startin
           <Text style={styles.createButtonText}>Start</Text>
         </Pressable>
         <Link href={{ pathname: '/routine-editor', params: { routineId: routine.id } }} push asChild>
-          <Pressable accessibilityLabel={`Edit ${routine.name}`} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+          <Pressable accessibilityLabel={`Edit ${routine.name}`} style={styles.edit}>
             <Text style={styles.createButtonText}>Edit</Text>
           </Pressable>
         </Link>
@@ -56,6 +57,7 @@ export default function WorkoutsScreen() {
   const [startError, setStartError] = useState('');
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
+  const hasRoutines = state.status === 'ready' && state.routines.length > 0;
 
   const loadRoutines = useCallback(async () => {
     const request = ++latestRequest.current;
@@ -83,6 +85,7 @@ export default function WorkoutsScreen() {
 
   function openWorkout(draft: WorkoutDraft) {
     setResumePrompt(null);
+    setStartError('');
     router.push({ pathname: '/active-workout', params: { workoutId: draft.id } });
   }
 
@@ -116,35 +119,46 @@ export default function WorkoutsScreen() {
   }
 
   return (
-    <>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <FlatList
         style={styles.screen}
         contentContainerStyle={styles.content}
-        contentInsetAdjustmentBehavior="automatic"
         data={state.status === 'ready' ? state.routines : []}
         keyExtractor={(routine) => routine.id}
         renderItem={({ item }) => <RoutineCard routine={item} starting={starting} onStart={() => void startWorkout(item.id)} />}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={(
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+            <View style={styles.heading}>
+              <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+              {hasRoutines && <Text style={styles.subtitle}>Start a session or train from a saved routine.</Text>}
+            </View>
             <View style={styles.quickStart}>
-              <Text style={styles.quickTitle}>{activeWorkout ? 'Workout in progress' : 'Start a workout'}</Text>
+              <Text style={[styles.quickTitle, hasRoutines && !activeWorkout && styles.quickTitleLarge]}>
+                {activeWorkout ? 'Workout in progress' : 'Start a workout'}
+              </Text>
               <Text style={styles.quickDetail}>
                 {activeWorkout ? workoutTitle(activeWorkout) : 'Choose exercises and log your sets as you go.'}
               </Text>
-              <PrimaryAction
-                label={activeWorkout ? 'Resume workout' : 'Start workout'}
-                disabled={starting}
-                onPress={() => activeWorkout ? openWorkout(activeWorkout) : void startWorkout()}
-              />
+              {hasRoutines && !activeWorkout ? (
+                <Pressable accessibilityRole="button" disabled={starting} onPress={() => void startWorkout()}
+                  style={({ pressed }) => [styles.emptyWorkout, (pressed || starting) && styles.pressed]}>
+                  <Text style={styles.createButtonText}>Start empty workout</Text>
+                </Pressable>
+              ) : (
+                <PrimaryAction
+                  label={activeWorkout ? 'Resume workout' : 'Start workout'}
+                  disabled={starting}
+                  onPress={() => activeWorkout ? openWorkout(activeWorkout) : void startWorkout()}
+                />
+              )}
             </View>
             {startError ? <Text accessibilityRole="alert" style={styles.errorText}>{startError}</Text> : null}
             <View style={styles.sectionHeading}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>Your routines</Text>
-              {state.status === 'ready' && state.routines.length > 0 && (
+              {hasRoutines && (
                 <Link href="/routine-editor" push asChild>
-                  <Pressable accessibilityLabel="Create routine" style={({ pressed }) => [styles.createLink, pressed && styles.pressed]}>
+                  <Pressable accessibilityLabel="Create routine" style={styles.createLink}>
                     <Text style={styles.createLinkText}>+ Create</Text>
                   </Pressable>
                 </Link>
@@ -173,7 +187,7 @@ export default function WorkoutsScreen() {
             <Text style={styles.sectionTitle}>No routines yet</Text>
             <Text style={styles.routineDetail}>Save a set of exercises you can repeat.</Text>
             <Link href="/routine-editor" push asChild>
-              <Pressable style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}>
+              <Pressable style={styles.createButton}>
                 <Text style={styles.createButtonText}>Create routine</Text>
               </Pressable>
             </Link>
@@ -181,7 +195,7 @@ export default function WorkoutsScreen() {
         )}
       />
       {resumePrompt && (
-        <WorkoutDialog
+        <ActionDialog
           title="Workout in progress"
           name={workoutTitle(resumePrompt)}
           message="Resume your current workout to keep your progress."
@@ -190,7 +204,7 @@ export default function WorkoutsScreen() {
           onCancel={() => setResumePrompt(null)}
         />
       )}
-    </>
+    </SafeAreaView>
   );
 }
 
@@ -201,9 +215,16 @@ const styles = StyleSheet.create({
     paddingTop: 20, paddingBottom: 24,
   },
   header: { gap: 20, paddingBottom: 12 },
+  heading: { gap: 4 },
+  subtitle: { color: colors.muted, fontSize: 14, lineHeight: 18 },
   quickStart: { gap: 8, padding: 16, borderRadius: 20, backgroundColor: colors.highlight },
   quickTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  quickTitleLarge: { fontSize: 24, lineHeight: 30 },
   quickDetail: { color: colors.onBlue, fontSize: 13, lineHeight: 18, marginBottom: 4 },
+  emptyWorkout: {
+    minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,
+    paddingVertical: 8, borderRadius: 12, backgroundColor: colors.control,
+  },
   sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   createButton: {
     minHeight: 48, marginTop: 8, alignItems: 'center', justifyContent: 'center',

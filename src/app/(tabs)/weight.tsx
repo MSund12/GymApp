@@ -1,5 +1,6 @@
 import { Link, router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { WeighInCard } from '@/components/weigh-in-card';
 import { WeightChart } from '@/components/weight-chart';
@@ -8,7 +9,7 @@ import { WeightStorageError, WeightUnitPicker, weightStyles } from '@/components
 import { colors } from '@/constants/theme';
 import { useLocalToday } from '@/hooks/use-local-today';
 import { useWeightHistory } from '@/hooks/use-weight-history';
-import { displayWeight, formatDate, fourWeekChange, lastFourWeeks } from '@/utils/weight';
+import { formatWeight, formatWeightDate, fourWeekChange, lastFourWeeks } from '@/utils/weight';
 
 export default function WeightScreen() {
   const history = useWeightHistory();
@@ -18,67 +19,68 @@ export default function WeightScreen() {
   const recentEntries = history.entries.slice(-2).reverse();
 
   return (
-    <ScrollView
-      style={weightStyles.screen}
-      contentContainerStyle={[weightStyles.content, styles.content]}
-      contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-    >
-      <Text accessibilityRole="header" style={weightStyles.title}>Weight tracker</Text>
-      <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
-      {history.ready ? (
-        <>
-          {latest ? (
-            <View style={[weightStyles.card, styles.summary]}>
-              <View style={styles.row}>
-                <Text style={styles.eyebrow}>LATEST WEIGHT</Text>
-                <WeightUnitPicker unit={history.unit} onChange={history.setUnit} />
+    <SafeAreaView style={weightStyles.screen} edges={['top', 'left', 'right']}>
+      <ScrollView
+        style={weightStyles.screen}
+        contentContainerStyle={[weightStyles.content, styles.content]}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <Text accessibilityRole="header" style={weightStyles.title}>Weight tracker</Text>
+        <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
+        {history.ready ? (
+          <>
+            {latest ? (
+              <View style={[weightStyles.card, styles.summary]}>
+                <View style={styles.row}>
+                  <Text style={styles.eyebrow}>LATEST WEIGHT</Text>
+                  <WeightUnitPicker unit={history.unit} onChange={history.setUnit} />
+                </View>
+                <Text style={[weightStyles.value, styles.value]}>
+                  {formatWeight(latest.kilograms, history.unit)}{' '}
+                  <Text style={styles.unit}>{history.unit}</Text>
+                </Text>
+                <View style={styles.row}>
+                  <Text style={styles.date}>{formatWeightDate(latest.date)}</Text>
+                  {change && <Text style={styles.badge}>{change}</Text>}
+                </View>
+                {history.entries.length > 1 ? (
+                  <WeightChart entries={history.entries} unit={history.unit} />
+                ) : <Text style={weightStyles.muted}>Log another weigh-in to see your trend.</Text>}
               </View>
-              <Text style={[weightStyles.value, styles.value]}>
-                {displayWeight(latest.kilograms, history.unit).toFixed(2)}{' '}
-                <Text style={styles.unit}>{history.unit}</Text>
-              </Text>
-              <View style={styles.row}>
-                <Text style={styles.date}>{formatDate(latest.date)}</Text>
-                {change && <Text style={styles.badge}>{change}</Text>}
+            ) : (
+              <View style={[weightStyles.card, styles.empty]}>
+                <View style={styles.row}>
+                  <Text accessibilityRole="header" style={weightStyles.heading}>No weigh-ins yet</Text>
+                  <WeightUnitPicker unit={history.unit} onChange={history.setUnit} />
+                </View>
+                <Text style={weightStyles.muted}>Log your first weight to start tracking your trend.</Text>
               </View>
-              {history.entries.length > 1 ? (
-                <WeightChart entries={history.entries} unit={history.unit} />
-              ) : <Text style={weightStyles.muted}>Log another weigh-in to see your trend.</Text>}
-            </View>
-          ) : (
-            <View style={[weightStyles.card, styles.empty]}>
-              <View style={styles.row}>
-                <Text accessibilityRole="header" style={weightStyles.heading}>No weigh-ins yet</Text>
-                <WeightUnitPicker unit={history.unit} onChange={history.setUnit} />
+            )}
+            {date && <WeighInCard history={history} today={date} />}
+            {latest ? (
+              <View style={styles.recents}>
+                <View style={styles.row}>
+                  <Text accessibilityRole="header" style={weightStyles.heading}>Recent weigh-ins</Text>
+                  <Link href="/weight/history" push style={[weightStyles.link, styles.details]}>View all</Link>
+                </View>
+                {recentEntries.map((entry) => (
+                  <WeightHistoryRow
+                    key={entry.date}
+                    entry={entry}
+                    unit={history.unit}
+                    onEdit={() => router.push({ pathname: '/weigh-in', params: { date: entry.date } })}
+                  />
+                ))}
               </View>
-              <Text style={weightStyles.muted}>Log your first weight to start tracking your trend.</Text>
-            </View>
-          )}
-          {date && <WeighInCard history={history} today={date} />}
-          {latest ? (
-            <View style={styles.recents}>
-              <View style={styles.row}>
-                <Text accessibilityRole="header" style={weightStyles.heading}>Recent weigh-ins</Text>
-                <Link href="/weight/history" push style={[weightStyles.link, styles.details]}>View all</Link>
-              </View>
-              {recentEntries.map((entry) => (
-                <WeightHistoryRow
-                  key={entry.date}
-                  entry={entry}
-                  unit={history.unit}
-                  onEdit={() => router.push({ pathname: '/weigh-in', params: { date: entry.date } })}
-                />
-              ))}
-            </View>
-          ) : (
-            <Link href="/weight/history" push style={[weightStyles.link, styles.details]}>Weight history and CSV import</Link>
-          )}
-        </>
-      ) : (!history.error && <Text style={weightStyles.muted}>Loading your weigh-ins…</Text>)}
-    </ScrollView>
+            ) : (
+              <Link href="/weight/history" push style={[weightStyles.link, styles.details]}>Weight history and CSV import</Link>
+            )}
+          </>
+        ) : (!history.error && <Text style={weightStyles.muted}>Loading your weigh-ins…</Text>)}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 

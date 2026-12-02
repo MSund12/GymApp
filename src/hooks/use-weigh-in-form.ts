@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { type useWeightHistory } from '@/hooks/use-weight-history';
-import { displayWeight, isValidDate, parseWeight, today, type WeightUnit } from '@/utils/weight';
+import { formatWeight, isValidDate, parseWeight, today, type WeightUnit } from '@/utils/weight';
 
 type History = Pick<ReturnType<typeof useWeightHistory>, 'entries' | 'ready' | 'saveEntry' | 'unit'>;
 
@@ -12,11 +12,11 @@ export function useWeighInForm(history: History, defaultDate: string, keepDraftO
   const currentDraft = draft?.unit === history.unit ? draft : undefined;
   const date = selectedDate ?? currentDraft?.date ?? defaultDate;
   const entry = history.entries.find((item) => item.date === date);
-  const savedValue = entry ? displayWeight(entry.kilograms, history.unit).toFixed(2) : '';
+  const savedValue = entry ? formatWeight(entry.kilograms, history.unit) : '';
   const weight = currentDraft?.value ?? savedValue;
   const kilograms = parseWeight(weight, history.unit);
   const unchanged = entry && (weight === savedValue || (
-    kilograms !== null && displayWeight(kilograms, history.unit).toFixed(2) === savedValue
+    kilograms !== null && formatWeight(kilograms, history.unit) === savedValue
   ));
   const disabled = !history.ready || weight.trim() === '' || Boolean(unchanged);
 
