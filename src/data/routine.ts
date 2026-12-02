@@ -20,3 +20,15 @@ export type Routine = {
   // Saved routines have at least one exercise, in workout order.
   readonly exercises: readonly [RoutineExercise, ...RoutineExercise[]];
 };
+
+function isRoutineExercise(value: unknown): value is RoutineExercise {
+  if (typeof value !== 'object' || value === null) return false;
+  const { exerciseId, variantId, targetWorkingSets } = value as Partial<Record<keyof RoutineExercise, unknown>>;
+  return typeof exerciseId === 'string' && exerciseId.length > 0 &&
+    (variantId === undefined || (typeof variantId === 'string' && variantId.length > 0)) &&
+    typeof targetWorkingSets === 'number' && Number.isSafeInteger(targetWorkingSets) && targetWorkingSets > 0;
+}
+
+export function isRoutineExerciseList(value: unknown): value is Routine['exercises'] {
+  return Array.isArray(value) && value.length > 0 && value.every(isRoutineExercise);
+}
