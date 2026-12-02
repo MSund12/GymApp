@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
 import { RoutineEditor, RoutineEditorStatus } from '@/components/routine-editor';
+import { RemoveRoutineExercises } from '@/components/routine-exercises';
 import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
-import type { Routine, RoutineExercise } from '@/data/routine';
-import { createRoutine, getRoutine, saveRoutine } from '@/data/routine-storage';
+import { routineWeekdayOrder, type Routine, type RoutineWeekday } from '@/data/routine';
+import { createRoutine, getRoutine, listRoutines, saveRoutine } from '@/data/routine-storage';
+import { useRoutineExercises } from '@/hooks/use-routine-exercises';
 
 function goBackToWorkouts() {
   if (router.canGoBack()) router.back();
@@ -20,14 +22,29 @@ function RoutineDraftEditor({ routine }: { routine?: Routine }) {
     variantId?: string;
   }>();
   const [name, setName] = useState(routine?.name ?? '');
-  const [exercises, setExercises] = useState<readonly RoutineExercise[]>(routine?.exercises ?? []);
+  const { exercises, lastRemoved, addExercise, adjustWorkingSets, removeExercise, undoRemoval } =
+    useRoutineExercises(routine?.exercises ?? []);
+  const [removing, setRemoving] = useState(false);
+  const [weekdays, setWeekdays] = useState<readonly RoutineWeekday[]>(routine?.weekdays ?? []);
+  const [routines, setRoutines] = useState<readonly Routine[] | null>();
   const [status, setStatus] = useState<'editing' | 'saving' | 'saved' | 'error'>('editing');
   const saveInFlight = useRef(false);
   const pickSequence = useRef(0);
   const pendingPick = useRef<string | undefined>(undefined);
   const busy = status === 'saving' || status === 'saved';
 
-  usePreventRemove(status === 'saving', () => {});
+  usePreventRemove(status === 'saving' || removing, () => {
+    if (removing) setRemoving(false);
+  });
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    void listRoutines().then(
+      (saved) => { if (active) setRoutines(saved); },
+      () => { if (active) setRoutines(null); },
+    );
+    return () => { active = false; };
+  }, []));
 
   useFocusEffect(useCallback(() => {
     if (!pickRequest || pickRequest !== pendingPick.current) return;
@@ -39,38 +56,34 @@ function RoutineDraftEditor({ routine }: { routine?: Routine }) {
     const variant = exercise.variants?.find((option) => option.id === variantId);
     if ((exercise.variants || variantId) && !variant) return;
 
-    const selection = { exerciseId: exercise.id, variantId: variant?.id };
-    const key = exerciseSelectionKey(selection);
-    setExercises((current) => current.some((entry) => exerciseSelectionKey(entry) === key)
-      ? current
-      : [...current, { ...selection, targetWorkingSets: 3 }]);
-  }, [exerciseId, pickRequest, variantId]));
+    addExercise({ exerciseId: exercise.id, variantId: variant?.id });
+  }, [addExercise, exerciseId, pickRequest, variantId]));
 
   useEffect(() => {
     if (status === 'saved') router.dismissTo('/workouts');
   }, [status]);
 
-  function addExercise() {
+  function openExercisePicker() {
     if (saveInFlight.current) return;
     Keyboard.dismiss();
     const request = String(++pickSequence.current);
     pendingPick.current = request;
     router.push({ pathname: '/exercise-picker', params: {
       pickRequest: request,
-      added: exercises.map(exerciseSelectionKey).join(','),
+      added: exercises.map(({ exercise }) => exerciseSelectionKey(exercise)).join(','),
       routineId: routine?.id,
     } });
   }
 
-  function adjustWorkingSets(index: number, change: -1 | 1) {
-    setExercises((current) => current.map((entry, position) => position === index
-      ? { ...entry, targetWorkingSets: Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, entry.targetWorkingSets + change)) }
-      : entry));
+  function toggleWeekday(day: RoutineWeekday) {
+    setWeekdays((current) => routineWeekdayOrder.filter((option) => (
+      option === day ? !current.includes(option) : current.includes(option)
+    )));
   }
 
   async function save() {
     const trimmedName = name.trim();
-    const [first, ...rest] = exercises;
+    const [first, ...rest] = exercises.map(({ exercise }) => exercise);
     if (!trimmedName || !first || saveInFlight.current) return;
 
     saveInFlight.current = true;
@@ -78,7 +91,7 @@ function RoutineDraftEditor({ routine }: { routine?: Routine }) {
     setStatus('saving');
     try {
       const draft: Omit<Routine, 'id'> = {
-        name: trimmedName, weekdays: routine?.weekdays ?? [], exercises: [first, ...rest],
+        name: trimmedName, weekdays, exercises: [first, ...rest],
       };
       if (routine) await saveRoutine({ ...draft, id: routine.id });
       else await createRoutine(draft);
@@ -89,17 +102,38 @@ function RoutineDraftEditor({ routine }: { routine?: Routine }) {
     }
   }
 
+  if (removing) {
+    return (
+      <RemoveRoutineExercises
+        name={name.trim() || 'Routines'}
+        exercises={exercises}
+        lastRemoved={lastRemoved}
+        onRemove={removeExercise}
+        onUndo={undoRemoval}
+        onDone={() => setRemoving(false)}
+      />
+    );
+  }
+
   return (
     <RoutineEditor
       title={routine ? 'Edit routine' : 'Create routine'}
       name={name}
       exercises={exercises}
-      weekdays={routine?.weekdays}
+      weekdays={weekdays}
+      otherRoutines={routines?.filter((other) => other.id !== routine?.id) ?? routines}
+      lastRemoved={lastRemoved}
       busy={busy}
       saveFailed={status === 'error'}
       onChangeName={setName}
-      onAddExercise={addExercise}
+      onAddExercise={openExercisePicker}
       onAdjustWorkingSets={adjustWorkingSets}
+      onRemoveExercises={() => {
+        Keyboard.dismiss();
+        setRemoving(true);
+      }}
+      onUndo={undoRemoval}
+      onToggleWeekday={toggleWeekday}
       onSave={save}
       onBack={() => {
         if (!saveInFlight.current) goBackToWorkouts();

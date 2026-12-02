@@ -5,6 +5,8 @@ export const routineWeekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', '
 // Local weekday index, with Sunday as 0 and Saturday as 6.
 export type RoutineWeekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
+export const routineWeekdayOrder = [1, 2, 3, 4, 5, 6, 0] as const satisfies readonly RoutineWeekday[];
+
 export type RoutineExercise = ExerciseSelection & {
   // Positive integer count of working sets to prefill.
   readonly targetWorkingSets: number;
