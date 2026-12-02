@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { TodayWorkout } from '@/components/today-workout';
 import { WeighInCard } from '@/components/weigh-in-card';
 import { WeightStorageError, weightStyles } from '@/components/weight-ui';
 import { colors } from '@/constants/theme';
@@ -29,6 +30,7 @@ export default function HomeScreen() {
           <Text accessibilityRole="header" style={weightStyles.title}>Home</Text>
           {date && <Text style={weightStyles.muted}>{formatDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>}
         </View>
+        {date && <TodayWorkout date={date} />}
         <View style={styles.section}>
           <View style={styles.row}>
             <Text accessibilityRole="header" style={weightStyles.heading}>Weight</Text>

@@ -1,15 +1,16 @@
-import { Link, router, useFocusEffect, useNavigation } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryAction } from '@/components/primary-action';
-import { ActionDialog } from '@/components/action-dialog';
+import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { colors } from '@/constants/theme';
-import { routineWeekdayLabels, type Routine } from '@/data/routine';
+import { routineWeekdayLabels, routineWorkoutSummary, type Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
 import { workoutTitle, type WorkoutDraft } from '@/data/workout';
-import { getActiveWorkoutDraft, startEmptyWorkout, startRoutineWorkout, WorkoutAlreadyOpenError } from '@/data/workout-storage';
+import { getActiveWorkoutDraft } from '@/data/workout-storage';
+import { useWorkoutStart } from '@/hooks/use-workout-start';
 
 type RoutinesState =
   | { status: 'loading' }
@@ -17,16 +18,12 @@ type RoutinesState =
   | { status: 'ready'; routines: Routine[] };
 
 function RoutineCard({ routine, starting, onStart }: { routine: Routine; starting: boolean; onStart: () => void }) {
-  const exerciseCount = routine.exercises.length;
-  const setCount = routine.exercises.reduce((total, exercise) => total + exercise.targetWorkingSets, 0);
   const schedule = routine.weekdays.map((day) => routineWeekdayLabels[day]).join(', ');
 
   return (
     <View style={styles.routineCard}>
       <Text style={styles.routineName}>{routine.name}</Text>
-      <Text style={styles.routineDetail}>
-        {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'} · {setCount} {setCount === 1 ? 'working set' : 'working sets'}
-      </Text>
+      <Text style={styles.routineDetail}>{routineWorkoutSummary(routine)}</Text>
       <Text style={styles.schedule}>{schedule || 'No repeat days'}</Text>
       <View style={styles.routineActions}>
         <Pressable
@@ -51,12 +48,7 @@ function RoutineCard({ routine, starting, onStart }: { routine: Routine; startin
 export default function WorkoutsScreen() {
   const [state, setState] = useState<RoutinesState>({ status: 'loading' });
   const latestRequest = useRef(0);
-  const navigation = useNavigation();
   const [activeWorkout, setActiveWorkout] = useState<WorkoutDraft | null>(null);
-  const [resumePrompt, setResumePrompt] = useState<WorkoutDraft | null>(null);
-  const [startError, setStartError] = useState('');
-  const [starting, setStarting] = useState(false);
-  const startingRef = useRef(false);
   const hasRoutines = state.status === 'ready' && state.routines.length > 0;
 
   const loadRoutines = useCallback(async () => {
@@ -71,6 +63,11 @@ export default function WorkoutsScreen() {
     }
   }, []);
 
+  const { starting, startError, startWorkout, openWorkout, resumePrompt, closeResumePrompt } = useWorkoutStart({
+    onUnavailable: loadRoutines,
+    onDraft: setActiveWorkout,
+  });
+
   useFocusEffect(useCallback(() => {
     void loadRoutines();
     let focused = true;
@@ -82,41 +79,6 @@ export default function WorkoutsScreen() {
       latestRequest.current += 1;
     };
   }, [loadRoutines]));
-
-  function openWorkout(draft: WorkoutDraft) {
-    setResumePrompt(null);
-    setStartError('');
-    router.push({ pathname: '/active-workout', params: { workoutId: draft.id } });
-  }
-
-  async function startWorkout(routineId?: Routine['id']) {
-    if (startingRef.current) return;
-    startingRef.current = true;
-    setStarting(true);
-    setStartError('');
-    try {
-      const draft = routineId ? await startRoutineWorkout(routineId) : await startEmptyWorkout();
-      if (!navigation.isFocused()) return;
-      if (draft) {
-        setActiveWorkout(draft);
-        openWorkout(draft);
-      } else {
-        setStartError('This routine is no longer available.');
-        void loadRoutines();
-      }
-    } catch (error) {
-      if (!navigation.isFocused()) return;
-      if (error instanceof WorkoutAlreadyOpenError) {
-        setActiveWorkout(error.draft);
-        setResumePrompt(error.draft);
-      } else {
-        setStartError('Couldn’t start the workout. Try again.');
-      }
-    } finally {
-      startingRef.current = false;
-      setStarting(false);
-    }
-  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -194,16 +156,7 @@ export default function WorkoutsScreen() {
           </View>
         )}
       />
-      {resumePrompt && (
-        <ActionDialog
-          title="Workout in progress"
-          name={workoutTitle(resumePrompt)}
-          message="Resume your current workout to keep your progress."
-          action="Resume workout"
-          onConfirm={() => openWorkout(resumePrompt)}
-          onCancel={() => setResumePrompt(null)}
-        />
-      )}
+      <WorkoutResumeDialog draft={resumePrompt} onResume={openWorkout} onClose={closeResumePrompt} />
     </SafeAreaView>
   );
 }

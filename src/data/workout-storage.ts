@@ -1,8 +1,9 @@
 import { isValidDate, localDateKey } from '../utils/weight';
+import type { ExerciseSelection } from './exercise-catalog';
 import { getGymDatabase } from './gym-database';
 import { isRoutineExerciseList, type Routine } from './routine';
 import { getRoutine } from './routine-storage';
-import { WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
+import { initialWorkoutExercise, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
 import { loggedWorkoutExercises } from './workout-validation';
 
 export { WorkoutAlreadyOpenError } from './workout';
@@ -159,6 +160,10 @@ export function startEmptyWorkout() {
   return startWorkout([]);
 }
 
+export function startQuickWorkout(selection: ExerciseSelection) {
+  return startWorkout([initialWorkoutExercise(selection)]);
+}
+
 export async function saveWorkoutDraft(draft: WorkoutDraft): Promise<void> {
   await queueWorkoutWrite(draft.id, () => writeWorkout(draft));
 }
@@ -246,6 +251,14 @@ export async function getWorkout(id: WorkoutRecord['id']): Promise<WorkoutRecord
     'SELECT * FROM workouts WHERE id = ? AND finished_at IS NOT NULL', id,
   );
   return row ? readWorkout(row) : null;
+}
+
+export async function hasSavedWorkoutOn(localDate: string): Promise<boolean> {
+  const database = await getGymDatabase();
+  const row = await database.getFirstAsync(
+    'SELECT 1 FROM workouts WHERE finished_at IS NOT NULL AND local_date = ? LIMIT 1', localDate,
+  );
+  return row !== null;
 }
 
 export async function listWorkouts(): Promise<WorkoutRecord[]> {

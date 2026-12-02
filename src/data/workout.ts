@@ -23,6 +23,10 @@ export type WorkoutExercise = ExerciseSelection & {
   readonly sets: readonly WorkoutSet[];
 };
 
+export function initialWorkoutExercise(selection: ExerciseSelection): WorkoutExercise {
+  return { ...selection, sets: [{ kind: 'working', variantId: selection.variantId }] };
+}
+
 export type WorkoutDraft = {
   readonly id: string;
   readonly startedAt: number; // Unix time in milliseconds.

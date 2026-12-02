@@ -7,7 +7,7 @@ import { ActionDialog } from '@/components/action-dialog';
 import { ActiveWorkoutLog, WorkoutLoadStatus } from '@/components/active-workout-log';
 import { WorkoutExerciseEditor } from '@/components/workout-exercise-editor';
 import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
-import type { WorkoutDraft, WorkoutExercise, WorkoutRecord } from '@/data/workout';
+import { initialWorkoutExercise, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord } from '@/data/workout';
 import { discardWorkoutDraft, finishWorkoutDraft, getWorkoutDraft, updateWorkoutDraft } from '@/data/workout-storage';
 
 type State = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; draft: WorkoutDraft };
@@ -82,7 +82,7 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
     const selection = { exerciseId: exercise.id, variantId: variant?.id };
     edit((current) => current.some((entry) => exerciseSelectionKey(entry) === exerciseSelectionKey(selection))
       ? current
-      : [...current, { ...selection, sets: [{ kind: 'working', variantId: variant?.id }] }]);
+      : [...current, initialWorkoutExercise(selection)]);
   }, [edit, exerciseId, pickRequest, variantId]));
 
   function closeExercise() {

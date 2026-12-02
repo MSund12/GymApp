@@ -21,6 +21,17 @@ export type Routine = {
   readonly exercises: readonly [RoutineExercise, ...RoutineExercise[]];
 };
 
+export function routinesScheduledOn(routines: readonly Routine[], localDate: string) {
+  const weekday = new Date(`${localDate}T12:00:00`).getDay();
+  return routines.filter((routine) => routine.weekdays.some((day) => day === weekday));
+}
+
+export function routineWorkoutSummary(routine: Routine) {
+  const exercises = routine.exercises.length;
+  const sets = routine.exercises.reduce((count, exercise) => count + exercise.targetWorkingSets, 0);
+  return `${exercises} ${exercises === 1 ? 'exercise' : 'exercises'} · ${sets} working ${sets === 1 ? 'set' : 'sets'}`;
+}
+
 function isRoutineExercise(value: unknown): value is RoutineExercise {
   if (typeof value !== 'object' || value === null) return false;
   const { exerciseId, variantId, targetWorkingSets } = value as Partial<Record<keyof RoutineExercise, unknown>>;

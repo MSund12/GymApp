@@ -5,6 +5,7 @@ async function mobileOnly(): Promise<never> {
 }
 
 export const startEmptyWorkout: typeof import('./workout-storage').startEmptyWorkout = mobileOnly;
+export const startQuickWorkout: typeof import('./workout-storage').startQuickWorkout = mobileOnly;
 export const startRoutineWorkout: typeof import('./workout-storage').startRoutineWorkout = mobileOnly;
 export const getActiveWorkoutDraft: typeof import('./workout-storage').getActiveWorkoutDraft = mobileOnly;
 export const getWorkoutDraft: typeof import('./workout-storage').getWorkoutDraft = mobileOnly;
@@ -12,3 +13,4 @@ export const updateWorkoutDraft: typeof import('./workout-storage').updateWorkou
 export const discardWorkoutDraft: typeof import('./workout-storage').discardWorkoutDraft = mobileOnly;
 export const finishWorkoutDraft: typeof import('./workout-storage').finishWorkoutDraft = mobileOnly;
 export const getWorkout: typeof import('./workout-storage').getWorkout = mobileOnly;
+export const hasSavedWorkoutOn: typeof import('./workout-storage').hasSavedWorkoutOn = mobileOnly;
