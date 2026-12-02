@@ -1,15 +1,17 @@
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
 import { equipmentLabels, exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
-import type { RoutineExercise } from '@/data/routine';
+import { routineWeekdayLabels, type RoutineExercise, type RoutineWeekday } from '@/data/routine';
 
 type Props = {
+  title: 'Create routine' | 'Edit routine';
   name: string;
   exercises: readonly RoutineExercise[];
+  weekdays?: readonly RoutineWeekday[];
   busy: boolean;
   saveFailed: boolean;
   onChangeName: (value: string) => void;
@@ -45,10 +47,10 @@ function ExerciseRow({ entry, busy, onAdjust }: {
   onAdjust: (change: -1 | 1) => void;
 }) {
   const exercise = exerciseCatalog.find(({ id }) => id === entry.exerciseId);
-  const variant = exercise?.variants?.find(({ id }) => id === entry.variantId);
+  const variantLabel = exercise?.variants?.find(({ id }) => id === entry.variantId)?.label ?? entry.variantId;
   const name = exercise?.name ?? entry.exerciseId;
-  const description = [exercise && equipmentLabels[exercise.equipment], variant?.label].filter(Boolean).join(' · ');
-  const controlName = variant ? `${name}, ${variant.label}` : name;
+  const description = [exercise && equipmentLabels[exercise.equipment], variantLabel].filter(Boolean).join(' · ');
+  const controlName = variantLabel ? `${name}, ${variantLabel}` : name;
 
   return (
     <View style={styles.exerciseRow}>
@@ -78,7 +80,7 @@ function ExerciseRow({ entry, busy, onAdjust }: {
 }
 
 export function RoutineEditor({
-  name, exercises, busy, saveFailed, onChangeName, onAddExercise, onAdjustWorkingSets, onSave, onBack,
+  title, name, exercises, weekdays, busy, saveFailed, onChangeName, onAddExercise, onAdjustWorkingSets, onSave, onBack,
 }: Props) {
   const hasExercises = exercises.length > 0;
   const setCount = exercises.reduce((total, entry) => total + entry.targetWorkingSets, 0);
@@ -88,7 +90,7 @@ export function RoutineEditor({
       <ScreenHeader title="Routines" onBack={onBack} disabled={busy} />
       <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          <Text accessibilityRole="header" style={styles.title}>Create routine</Text>
+          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           <View style={styles.field}>
             <Text style={styles.nameLabel}>Routine name</Text>
             <TextInput
@@ -105,6 +107,12 @@ export function RoutineEditor({
               value={name}
             />
           </View>
+          {!!weekdays?.length && (
+            <View style={styles.field}>
+              <Text style={styles.nameLabel}>Repeat weekly</Text>
+              <Text style={styles.exerciseName}>{weekdays.map((day) => routineWeekdayLabels[day]).join(', ')}</Text>
+            </View>
+          )}
           <View style={styles.exerciseSection}>
             <View style={styles.exerciseHeading}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>Exercises</Text>
@@ -114,7 +122,7 @@ export function RoutineEditor({
               <View style={styles.exerciseList}>
                 {exercises.map((entry, index) => (
                   <ExerciseRow
-                    key={exerciseSelectionKey(entry)}
+                    key={`${exerciseSelectionKey(entry)}:${index}`}
                     entry={entry}
                     busy={busy}
                     onAdjust={(change) => onAdjustWorkingSets(index, change)}
@@ -155,6 +163,38 @@ export function RoutineEditor({
           onPress={onSave}
         />
       </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+export function RoutineEditorStatus({ status, onBack, onRetry }: {
+  status: 'loading' | 'missing' | 'error';
+  onBack: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScreenHeader title="Routines" onBack={onBack} />
+      <View style={styles.content}>
+        <Text accessibilityRole="header" style={styles.title}>Edit routine</Text>
+        {status === 'loading' ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accent} />
+            <Text accessibilityLiveRegion="polite" style={styles.muted}>Loading routine…</Text>
+          </View>
+        ) : (
+          <View style={styles.field}>
+            <Text accessibilityRole="alert" style={styles.muted}>
+              {status === 'missing' ? 'This routine could not be found.' : 'Couldn’t load the routine.'}
+            </Text>
+            {status === 'error' && (
+              <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
+                <Text style={styles.addText}>Try again</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -202,4 +242,6 @@ const styles = StyleSheet.create({
   summaryValue: { color: colors.text, fontSize: 14, fontWeight: '500', fontVariant: ['tabular-nums'] },
   error: { paddingHorizontal: 22, paddingVertical: 10, color: colors.error, fontSize: 14, textAlign: 'center' },
   dimmed: { opacity: 0.55 },
+  loading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  retry: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
 });

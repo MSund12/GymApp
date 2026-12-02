@@ -1,5 +1,7 @@
 import type { ExerciseSelection } from './exercise-catalog';
 
+export const routineWeekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
 // Local weekday index, with Sunday as 0 and Saturday as 6.
 export type RoutineWeekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 

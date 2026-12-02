@@ -3,19 +3,24 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
-import { RoutineEditor } from '@/components/routine-editor';
+import { RoutineEditor, RoutineEditorStatus } from '@/components/routine-editor';
 import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
-import type { RoutineExercise } from '@/data/routine';
-import { createRoutine } from '@/data/routine-storage';
+import type { Routine, RoutineExercise } from '@/data/routine';
+import { createRoutine, getRoutine, saveRoutine } from '@/data/routine-storage';
 
-export default function RoutineEditorScreen() {
+function goBackToWorkouts() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/workouts');
+}
+
+function RoutineDraftEditor({ routine }: { routine?: Routine }) {
   const { pickRequest, exerciseId, variantId } = useLocalSearchParams<{
     pickRequest?: string;
     exerciseId?: string;
     variantId?: string;
   }>();
-  const [name, setName] = useState('');
-  const [exercises, setExercises] = useState<RoutineExercise[]>([]);
+  const [name, setName] = useState(routine?.name ?? '');
+  const [exercises, setExercises] = useState<readonly RoutineExercise[]>(routine?.exercises ?? []);
   const [status, setStatus] = useState<'editing' | 'saving' | 'saved' | 'error'>('editing');
   const saveInFlight = useRef(false);
   const pickSequence = useRef(0);
@@ -53,6 +58,7 @@ export default function RoutineEditorScreen() {
     router.push({ pathname: '/exercise-picker', params: {
       pickRequest: request,
       added: exercises.map(exerciseSelectionKey).join(','),
+      routineId: routine?.id,
     } });
   }
 
@@ -71,7 +77,11 @@ export default function RoutineEditorScreen() {
     Keyboard.dismiss();
     setStatus('saving');
     try {
-      await createRoutine({ name: trimmedName, weekdays: [], exercises: [first, ...rest] });
+      const draft: Omit<Routine, 'id'> = {
+        name: trimmedName, weekdays: routine?.weekdays ?? [], exercises: [first, ...rest],
+      };
+      if (routine) await saveRoutine({ ...draft, id: routine.id });
+      else await createRoutine(draft);
       setStatus('saved');
     } catch {
       saveInFlight.current = false;
@@ -81,8 +91,10 @@ export default function RoutineEditorScreen() {
 
   return (
     <RoutineEditor
+      title={routine ? 'Edit routine' : 'Create routine'}
       name={name}
       exercises={exercises}
+      weekdays={routine?.weekdays}
       busy={busy}
       saveFailed={status === 'error'}
       onChangeName={setName}
@@ -90,10 +102,50 @@ export default function RoutineEditorScreen() {
       onAdjustWorkingSets={adjustWorkingSets}
       onSave={save}
       onBack={() => {
-        if (saveInFlight.current) return;
-        if (router.canGoBack()) router.back();
-        else router.replace('/workouts');
+        if (!saveInFlight.current) goBackToWorkouts();
       }}
     />
   );
+}
+
+type LoadState =
+  | { status: 'loading' | 'missing' | 'error' }
+  | { status: 'ready'; routine: Routine };
+
+function SavedRoutineEditor({ routineId }: { routineId: string }) {
+  const [load, setLoad] = useState<LoadState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void getRoutine(routineId).then(
+      (routine) => {
+        if (active) setLoad(routine ? { status: 'ready', routine } : { status: 'missing' });
+      },
+      () => {
+        if (active) setLoad({ status: 'error' });
+      },
+    );
+    return () => { active = false; };
+  }, [routineId, attempt]);
+
+  if (load.status === 'ready') return <RoutineDraftEditor routine={load.routine} />;
+
+  return (
+    <RoutineEditorStatus
+      status={load.status}
+      onBack={goBackToWorkouts}
+      onRetry={() => {
+        setLoad({ status: 'loading' });
+        setAttempt((current) => current + 1);
+      }}
+    />
+  );
+}
+
+export default function RoutineEditorScreen() {
+  const { routineId } = useLocalSearchParams<{ routineId?: string }>();
+  return routineId === undefined
+    ? <RoutineDraftEditor />
+    : <SavedRoutineEditor key={routineId} routineId={routineId} />;
 }

@@ -3,10 +3,8 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
-import type { Routine } from '@/data/routine';
+import { routineWeekdayLabels, type Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
-
-const weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 type RoutinesState =
   | { status: 'loading' }
@@ -16,7 +14,7 @@ type RoutinesState =
 function RoutineCard({ routine }: { routine: Routine }) {
   const exerciseCount = routine.exercises.length;
   const setCount = routine.exercises.reduce((total, exercise) => total + exercise.targetWorkingSets, 0);
-  const schedule = routine.weekdays.map((day) => weekdayLabels[day]).join(', ');
+  const schedule = routine.weekdays.map((day) => routineWeekdayLabels[day]).join(', ');
 
   return (
     <View style={styles.routineCard}>
@@ -25,6 +23,11 @@ function RoutineCard({ routine }: { routine: Routine }) {
         {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'} · {setCount} {setCount === 1 ? 'working set' : 'working sets'}
       </Text>
       <Text style={styles.schedule}>{schedule || 'No repeat days'}</Text>
+      <Link href={{ pathname: '/routine-editor', params: { routineId: routine.id } }} push asChild>
+        <Pressable accessibilityLabel={`Edit ${routine.name}`} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+          <Text style={styles.createButtonText}>Edit</Text>
+        </Pressable>
+      </Link>
     </View>
   );
 }
@@ -128,6 +131,11 @@ const styles = StyleSheet.create({
   routineName: { color: colors.text, fontSize: 16, lineHeight: 20, fontWeight: '700' },
   routineDetail: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   schedule: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  edit: {
+    alignSelf: 'flex-start', minWidth: 72, minHeight: 44, marginTop: 2,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6,
+    borderWidth: 1, borderColor: colors.border, borderRadius: 12,
+  },
   separator: { height: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   errorCard: { backgroundColor: colors.errorSurface, borderRadius: 12, padding: 14 },
