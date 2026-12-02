@@ -181,6 +181,13 @@ export function updateWorkoutDraft(
   });
 }
 
+export function discardWorkoutDraft(id: WorkoutDraft['id']): Promise<void> {
+  return queueWorkoutWrite(id, async () => {
+    const database = await getGymDatabase();
+    await database.runAsync('DELETE FROM workouts WHERE id = ? AND finished_at IS NULL', id);
+  });
+}
+
 export async function getWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutDraft | null> {
   const database = await getGymDatabase();
   const row = await database.getFirstAsync<WorkoutRow>(

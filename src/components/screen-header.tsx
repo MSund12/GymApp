@@ -5,21 +5,39 @@ import { colors } from '@/constants/theme';
 
 const backIcon = require('../../assets/exercise-picker/back.svg');
 
-export function ScreenHeader({ title, onBack, disabled }: { title: string; onBack: () => void; disabled?: boolean }) {
+export function ScreenHeader({ title, onBack, disabled, trailingAction }: {
+  title: string;
+  onBack: () => void;
+  disabled?: boolean;
+  trailingAction?: { label: string; accessibilityLabel?: string; onPress: () => void };
+}) {
   return (
     <View style={styles.navigation}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={onBack}
-        style={({ pressed }) => [styles.back, (pressed || disabled) && styles.dimmed]}
-      >
-        <Image source={backIcon} style={styles.backIcon} />
-      </Pressable>
+      <View style={trailingAction && styles.side}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onBack}
+          style={({ pressed }) => [styles.back, (pressed || disabled) && styles.dimmed]}
+        >
+          <Image source={backIcon} style={styles.backIcon} />
+        </Pressable>
+      </View>
       <Text style={styles.title}>{title}</Text>
-      <View style={styles.spacer} />
+      {trailingAction ? (
+        <View style={[styles.side, styles.trailing]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={trailingAction.accessibilityLabel}
+            onPress={trailingAction.onPress}
+            style={({ pressed }) => [styles.action, pressed && styles.dimmed]}
+          >
+            <Text style={styles.actionText}>{trailingAction.label}</Text>
+          </Pressable>
+        </View>
+      ) : <View style={styles.spacer} />}
     </View>
   );
 }
@@ -32,6 +50,10 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, textAlign: 'center', color: colors.text, fontSize: 14, fontWeight: '500' },
   back: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   backIcon: { width: 13.54, height: 13.54 },
+  side: { flex: 1, minWidth: 44, alignItems: 'flex-start' },
+  trailing: { alignItems: 'flex-end' },
+  action: { minWidth: 44, minHeight: 44, maxWidth: '100%', alignItems: 'center', justifyContent: 'center' },
+  actionText: { color: colors.accent, textAlign: 'center', fontSize: 14, fontWeight: '500' },
   spacer: { width: 44 },
   dimmed: { opacity: 0.75 },
 });

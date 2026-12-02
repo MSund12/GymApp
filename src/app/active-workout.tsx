@@ -3,11 +3,12 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
+import { ActionDialog } from '@/components/action-dialog';
 import { ActiveWorkoutLog, WorkoutLoadStatus } from '@/components/active-workout-log';
 import { WorkoutExerciseEditor } from '@/components/workout-exercise-editor';
 import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
 import type { WorkoutDraft, WorkoutExercise } from '@/data/workout';
-import { getWorkoutDraft, updateWorkoutDraft } from '@/data/workout-storage';
+import { discardWorkoutDraft, getWorkoutDraft, updateWorkoutDraft } from '@/data/workout-storage';
 
 type State = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; draft: WorkoutDraft };
 
@@ -24,7 +25,9 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
   const [attempt, setAttempt] = useState(0);
   const [exerciseIndex, setExerciseIndex] = useState<number | null>(null);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
+  const [discardStatus, setDiscardStatus] = useState<'closed' | 'confirm' | 'discarding' | 'error' | 'discarded'>('closed');
   const draftRef = useRef<WorkoutDraft | null>(null);
+  const discardInFlight = useRef(false);
   const revision = useRef(0);
   const pickSequence = useRef(0);
   const pendingPick = useRef<string | undefined>(undefined);
@@ -41,6 +44,7 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
   }, [attempt, workoutId]);
 
   const save = useCallback((draft: WorkoutDraft) => {
+    if (discardInFlight.current) return;
     const request = ++revision.current;
     setSaveStatus('saving');
     void updateWorkoutDraft(draft.id, () => draft.exercises).then((saved) => {
@@ -55,7 +59,7 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
 
   const edit = useCallback((change: (exercises: WorkoutDraft['exercises']) => WorkoutDraft['exercises']) => {
     const current = draftRef.current;
-    if (!current) return;
+    if (!current || discardInFlight.current) return;
     const exercises = change(current.exercises);
     if (exercises === current.exercises) return;
     const draft = { ...current, exercises };
@@ -84,9 +88,33 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
     setExerciseIndex(null);
   }
 
-  usePreventRemove(exerciseIndex !== null || saveStatus === 'saving', () => {
+  usePreventRemove(discardStatus !== 'discarded' && (
+    exerciseIndex !== null || saveStatus === 'saving' || discardStatus === 'discarding'
+  ), () => {
     if (exerciseIndex !== null) closeExercise();
   });
+
+  useEffect(() => {
+    if (discardStatus === 'discarded') router.dismissTo('/workouts');
+  }, [discardStatus]);
+
+  async function discard() {
+    const draft = draftRef.current;
+    if (!draft || discardInFlight.current) return;
+
+    discardInFlight.current = true;
+    setDiscardStatus('discarding');
+    try {
+      await discardWorkoutDraft(draft.id);
+      revision.current += 1;
+      draftRef.current = null;
+      pendingPick.current = undefined;
+      setDiscardStatus('discarded');
+    } catch {
+      discardInFlight.current = false;
+      setDiscardStatus('error');
+    }
+  }
 
   if (state.status !== 'ready') {
     return <WorkoutLoadStatus status={state.status} onBack={goBack} onRetry={() => {
@@ -118,23 +146,39 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
     );
   }
 
+  const discardBusy = discardStatus === 'discarding' || discardStatus === 'discarded';
   return (
-    <ActiveWorkoutLog
-      draft={draft}
-      saving={saveStatus === 'saving'}
-      saveFailed={saveStatus === 'error'}
-      onRetrySave={retrySave}
-      onBack={goBack}
-      onEdit={setExerciseIndex}
-      onAdd={() => {
-        const request = String(++pickSequence.current);
-        pendingPick.current = request;
-        router.push({ pathname: '/exercise-picker', params: {
-          workoutId: draft.id, pickRequest: request,
-          added: draft.exercises.map(exerciseSelectionKey).join(','),
-        } });
-      }}
-    />
+    <>
+      <ActiveWorkoutLog
+        draft={draft}
+        saving={saveStatus === 'saving'}
+        saveFailed={saveStatus === 'error'}
+        onRetrySave={retrySave}
+        onBack={goBack}
+        onDiscard={() => setDiscardStatus('confirm')}
+        onEdit={setExerciseIndex}
+        onAdd={() => {
+          const request = String(++pickSequence.current);
+          pendingPick.current = request;
+          router.push({ pathname: '/exercise-picker', params: {
+            workoutId: draft.id, pickRequest: request,
+            added: draft.exercises.map(exerciseSelectionKey).join(','),
+          } });
+        }}
+      />
+      {discardStatus !== 'closed' && (
+        <ActionDialog
+          title="Discard workout?"
+          message="This will delete this workout draft and any sets you’ve logged."
+          action={discardBusy ? 'Discarding…' : 'Discard workout'}
+          cancelLabel="Keep workout"
+          busy={discardBusy}
+          error={discardStatus === 'error' ? 'Couldn’t discard the workout. Try again.' : undefined}
+          onConfirm={() => void discard()}
+          onCancel={() => { if (!discardInFlight.current) setDiscardStatus('closed'); }}
+        />
+      )}
+    </>
   );
 }
 

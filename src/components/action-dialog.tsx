@@ -3,16 +3,19 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { PrimaryAction } from '@/components/primary-action';
 import { colors } from '@/constants/theme';
 
-export function ActionDialog({ title, name, message, action, onConfirm, onCancel }: {
+export function ActionDialog({ title, name, message, action, onConfirm, onCancel, cancelLabel = 'Cancel', busy, error }: {
   title: string;
   name?: string;
   message: string;
   action: string;
   onConfirm: () => void;
   onCancel?: () => void;
+  cancelLabel?: string;
+  busy?: boolean;
+  error?: string;
 }) {
   return (
-    <Modal transparent animationType="fade" onRequestClose={onCancel ?? onConfirm}>
+    <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) (onCancel ?? onConfirm)(); }}>
       <View style={styles.scrim}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled">
           <View accessibilityViewIsModal role="dialog" accessibilityLabel={title} style={styles.card}>
@@ -20,11 +23,18 @@ export function ActionDialog({ title, name, message, action, onConfirm, onCancel
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
               {name && <Text style={styles.name}>{name}</Text>}
               <Text style={styles.description}>{message}</Text>
+              {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
             </View>
-            <PrimaryAction label={action} onPress={onConfirm} />
+            <PrimaryAction label={action} onPress={onConfirm} disabled={busy} />
             {onCancel && (
-              <Pressable accessibilityRole="button" onPress={onCancel} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
-                <Text style={styles.cancelText}>Cancel</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                onPress={onCancel}
+                style={({ pressed }) => [styles.cancel, (pressed || busy) && styles.pressed]}
+              >
+                <Text style={styles.cancelText}>{cancelLabel}</Text>
               </Pressable>
             )}
           </View>
@@ -46,6 +56,7 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 22, fontWeight: '700' },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   description: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  error: { color: colors.error, fontSize: 14, lineHeight: 20 },
   cancel: { minHeight: 48, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 8 },
   cancelText: { color: colors.accent, fontSize: 15, fontWeight: '500', textAlign: 'center' },
   pressed: { opacity: 0.75 },

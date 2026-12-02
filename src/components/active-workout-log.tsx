@@ -33,12 +33,13 @@ export function WorkoutSaveError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBack, onEdit, onAdd }: {
+export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBack, onDiscard, onEdit, onAdd }: {
   draft: WorkoutDraft;
   saving: boolean;
   saveFailed: boolean;
   onRetrySave: () => void;
   onBack: () => void;
+  onDiscard: () => void;
   onEdit: (index: number) => void;
   onAdd: () => void;
 }) {
@@ -52,7 +53,12 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <ScreenHeader title="Workout log" onBack={onBack} disabled={saving} />
+      <ScreenHeader
+        title="Workout log"
+        onBack={onBack}
+        disabled={saving}
+        trailingAction={{ label: 'Discard', accessibilityLabel: 'Discard workout', onPress: onDiscard }}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={styles.title}>{workoutTitle(draft)}</Text>
