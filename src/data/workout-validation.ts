@@ -26,7 +26,7 @@ export function reviewWorkout(draft: WorkoutDraft) {
     const counts = { logged: 0, incomplete: 0, unlogged: 0 };
     for (const set of sets) {
       const { status } = reviewWorkoutSet(set, modes);
-      counts[status === 'blank' ? 'unlogged' : status] += 1;
+      if (status !== 'blank') counts[status] += 1;
     }
     return counts;
   });
@@ -36,4 +36,12 @@ export function reviewWorkout(draft: WorkoutDraft) {
     unlogged: total.unlogged + counts.unlogged,
   }), { logged: 0, incomplete: 0, unlogged: 0 });
   return { ...totals, exercises };
+}
+
+export function loggedWorkoutExercises(draft: WorkoutDraft): WorkoutDraft['exercises'] {
+  return draft.exercises.flatMap((exercise) => {
+    const modes = workoutLoadModes(exerciseCatalog.find(({ id }) => id === exercise.exerciseId));
+    const sets = exercise.sets.filter((set) => reviewWorkoutSet(set, modes).status === 'logged');
+    return sets.length ? [{ ...exercise, sets }] : [];
+  });
 }

@@ -35,6 +35,7 @@ export default function RootLayout() {
           <Stack.Screen name="exercise-picker" options={{ headerShown: false }} />
           <Stack.Screen name="routine-editor" options={{ headerShown: false }} />
           <Stack.Screen name="active-workout" options={{ headerShown: false }} />
+          <Stack.Screen name="workout-summary" options={{ headerShown: false }} />
           <Stack.Screen name="weigh-in" options={{ headerShown: false }} />
           <Stack.Screen name="weight/history" options={{ headerShown: false }} />
         </Stack>

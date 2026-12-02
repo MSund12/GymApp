@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
-import { ActionDialog } from '@/components/action-dialog';
 import { colors } from '@/constants/theme';
 import { equipmentLabels, exerciseCatalog, muscleGroupLabels, muscles } from '@/data/exercise-catalog';
 import { workoutTitle, type WorkoutDraft, type WorkoutExercise } from '@/data/workout';
@@ -33,31 +31,28 @@ export function WorkoutSaveError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBack, onDiscard, onEdit, onAdd }: {
+export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishFailed, onRetrySave, onBack, onDiscard, onEdit, onAdd, onFinish }: {
   draft: WorkoutDraft;
   saving: boolean;
   saveFailed: boolean;
+  finishing: boolean;
+  finishFailed: boolean;
   onRetrySave: () => void;
   onBack: () => void;
   onDiscard: () => void;
   onEdit: (index: number) => void;
   onAdd: () => void;
+  onFinish: () => void;
 }) {
-  const [showReview, setShowReview] = useState(false);
   const review = reviewWorkout(draft);
-  const finishDisabled = review.logged === 0 || saving || saveFailed;
-  const incompleteMessage = review.incomplete === 1
-    ? '1 set still needs reps or load.' : `${review.incomplete} sets still need reps or load.`;
-  const unloggedMessage = `${review.unlogged} unlogged ${review.unlogged === 1 ? 'set' : 'sets'}.`;
-  const readyMessage = review.logged === 1 ? '1 logged set is ready.' : `${review.logged} logged sets are ready.`;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScreenHeader
         title="Workout log"
         onBack={onBack}
-        disabled={saving}
-        trailingAction={{ label: 'Discard', accessibilityLabel: 'Discard workout', onPress: onDiscard }}
+        disabled={saving || finishing}
+        trailingAction={{ label: 'Discard', accessibilityLabel: 'Discard workout', onPress: onDiscard, disabled: finishing }}
       />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.heading}>
@@ -65,6 +60,13 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
           <Text style={styles.description}>Workout in progress</Text>
         </View>
         {saveFailed && <WorkoutSaveError onRetry={onRetrySave} />}
+        {finishFailed && (
+          <View style={styles.errorCard}>
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorText}>
+              Couldn’t finish the workout. Your draft is still available. Try again.
+            </Text>
+          </View>
+        )}
         <View style={styles.section}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Exercises</Text>
           {draft.routine && <Text style={styles.description}>Changes here apply to this workout only.</Text>}
@@ -80,6 +82,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
                     key={index}
                     accessibilityRole="button"
                     accessibilityLabel={`Edit ${label}`}
+                    disabled={finishing}
                     onPress={() => onEdit(index)}
                     style={({ pressed }) => [styles.row, pressed && styles.dimmed]}
                   >
@@ -99,6 +102,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add exercise"
+            disabled={finishing}
             onPress={onAdd}
             style={({ pressed }) => [styles.add, pressed && styles.dimmed]}
           >
@@ -106,25 +110,20 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
           </Pressable>
         </View>
         {review.logged === 0 && <Text accessibilityLiveRegion="polite" style={styles.description}>Log a set to finish this workout.</Text>}
-        {review.incomplete > 0 && <Text accessibilityLiveRegion="polite" style={styles.description}>{incompleteMessage}</Text>}
+        {review.incomplete > 0 && (
+          <Text accessibilityLiveRegion="polite" style={styles.description}>
+            {review.incomplete === 1 ? '1 set still needs reps or load.' : `${review.incomplete} sets still need reps or load.`}
+          </Text>
+        )}
+        {review.logged > 0 && (review.incomplete > 0 || review.unlogged > 0) && (
+          <Text style={styles.description}>Only logged sets will be saved.</Text>
+        )}
       </ScrollView>
       <PrimaryActionFooter
-        label="Finish workout"
-        disabled={finishDisabled}
-        onPress={() => { if (!finishDisabled) setShowReview(true); }}
+        label={finishing ? 'Saving workout…' : 'Finish workout'}
+        disabled={review.logged === 0 || saving || saveFailed || finishing}
+        onPress={onFinish}
       />
-      {showReview && !finishDisabled && (
-        <ActionDialog
-          title="Ready to finish"
-          message={[
-            readyMessage,
-            review.incomplete > 0 && incompleteMessage,
-            review.unlogged > 0 && unloggedMessage,
-          ].filter(Boolean).join(' ')}
-          action="Back to workout"
-          onConfirm={() => setShowReview(false)}
-        />
-      )}
     </SafeAreaView>
   );
 }

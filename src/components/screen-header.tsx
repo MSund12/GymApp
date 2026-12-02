@@ -9,7 +9,7 @@ export function ScreenHeader({ title, onBack, disabled, trailingAction }: {
   title: string;
   onBack: () => void;
   disabled?: boolean;
-  trailingAction?: { label: string; accessibilityLabel?: string; onPress: () => void };
+  trailingAction?: { label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean };
 }) {
   return (
     <View style={styles.navigation}>
@@ -31,8 +31,10 @@ export function ScreenHeader({ title, onBack, disabled, trailingAction }: {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={trailingAction.accessibilityLabel}
+            accessibilityState={{ disabled: trailingAction.disabled }}
+            disabled={trailingAction.disabled}
             onPress={trailingAction.onPress}
-            style={({ pressed }) => [styles.action, pressed && styles.dimmed]}
+            style={({ pressed }) => [styles.action, (pressed || trailingAction.disabled) && styles.dimmed]}
           >
             <Text style={styles.actionText}>{trailingAction.label}</Text>
           </Pressable>

@@ -10,3 +10,5 @@ export const getActiveWorkoutDraft: typeof import('./workout-storage').getActive
 export const getWorkoutDraft: typeof import('./workout-storage').getWorkoutDraft = mobileOnly;
 export const updateWorkoutDraft: typeof import('./workout-storage').updateWorkoutDraft = mobileOnly;
 export const discardWorkoutDraft: typeof import('./workout-storage').discardWorkoutDraft = mobileOnly;
+export const finishWorkoutDraft: typeof import('./workout-storage').finishWorkoutDraft = mobileOnly;
+export const getWorkout: typeof import('./workout-storage').getWorkout = mobileOnly;

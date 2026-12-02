@@ -1,8 +1,9 @@
-import { isValidDate } from '../utils/weight';
+import { isValidDate, localDateKey } from '../utils/weight';
 import { getGymDatabase } from './gym-database';
 import { isRoutineExerciseList, type Routine } from './routine';
 import { getRoutine } from './routine-storage';
 import { WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
+import { loggedWorkoutExercises } from './workout-validation';
 
 export { WorkoutAlreadyOpenError } from './workout';
 
@@ -212,6 +213,31 @@ export async function saveWorkout(workout: WorkoutRecord): Promise<WorkoutRecord
   const completion = readCompletion(workout.startedAt, workout.finishedAt, workout.localDate);
   await queueWorkoutWrite(workout.id, () => writeWorkout(workout, completion));
   return workout.id;
+}
+
+export function finishWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutRecord['id']> {
+  return queueWorkoutWrite(id, async () => {
+    const draft = await getWorkoutDraft(id);
+    if (!draft) {
+      const saved = await getWorkout(id);
+      if (saved) return saved.id;
+      throw new Error('Workout draft is no longer available.');
+    }
+
+    const exercises = loggedWorkoutExercises(draft);
+    if (!exercises.length) throw new Error('Log a set to finish this workout.');
+
+    const finishedAt = Math.max(Date.now(), draft.startedAt);
+    const database = await getGymDatabase();
+    // Save the sets and mark the same row complete together. A removed draft cannot be recreated here.
+    const saved = await database.getFirstAsync<{ id: WorkoutRecord['id'] }>(`
+      UPDATE workouts SET finished_at = ?, local_date = ?, exercises_json = ?
+      WHERE id = ? AND finished_at IS NULL
+      RETURNING id
+    `, finishedAt, localDateKey(new Date(finishedAt)), JSON.stringify(exercises), id);
+    if (!saved) throw new Error('Workout draft is no longer available.');
+    return saved.id;
+  });
 }
 
 export async function getWorkout(id: WorkoutRecord['id']): Promise<WorkoutRecord | null> {
