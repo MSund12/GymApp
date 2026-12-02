@@ -32,6 +32,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.background },
         }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="exercise-picker" options={{ headerShown: false }} />
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>

@@ -1,8 +1,9 @@
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
+import { exerciseCatalog } from '@/data/exercise-catalog';
 import type { Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
 
@@ -30,6 +31,9 @@ function RoutineCard({ routine }: { routine: Routine }) {
 }
 
 export default function WorkoutsScreen() {
+  const { exerciseId, variantId } = useLocalSearchParams<{ exerciseId?: string; variantId?: string }>();
+  const selectedExercise = exerciseCatalog.find((exercise) => exercise.id === exerciseId);
+  const selectedVariant = selectedExercise?.variants?.find((variant) => variant.id === variantId);
   const [state, setState] = useState<RoutinesState>({ status: 'loading' });
   const latestRequest = useRef(0);
 
@@ -61,7 +65,19 @@ export default function WorkoutsScreen() {
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListHeaderComponent={(
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+            <Link href="/exercise-picker" push asChild>
+              <Pressable style={({ pressed }) => [styles.browse, pressed && styles.pressed]}>
+                <Text style={styles.browseText}>Browse exercises</Text>
+              </Pressable>
+            </Link>
+          </View>
+          {selectedExercise && (
+            <Text accessibilityLiveRegion="polite" style={styles.routineDetail}>
+              Selected exercise · {selectedExercise.name}{selectedVariant ? ` · ${selectedVariant.label}` : ''}
+            </Text>
+          )}
           <Text accessibilityRole="header" style={styles.sectionTitle}>Your routines</Text>
         </View>
       )}
@@ -98,6 +114,13 @@ const styles = StyleSheet.create({
     paddingTop: 20, paddingBottom: 24,
   },
   header: { gap: 20, paddingBottom: 12 },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  browse: {
+    minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6,
+    borderRadius: 12, backgroundColor: colors.surface,
+  },
+  browseText: { color: colors.accent, fontSize: 13, fontWeight: '500' },
+  pressed: { opacity: 0.75 },
   title: { color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -1 },
   sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
   routineCard: { backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 4 },
