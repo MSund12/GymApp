@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
+import { WorkoutDialog } from '@/components/workout-dialog';
 import { colors } from '@/constants/theme';
 import { equipmentLabels, exerciseCatalog, muscleGroupLabels, muscles } from '@/data/exercise-catalog';
 import { workoutTitle, type WorkoutDraft, type WorkoutExercise } from '@/data/workout';
+import { reviewWorkout } from '@/data/workout-validation';
 
 export function workoutExerciseDetails(entry: WorkoutExercise) {
   const catalog = exerciseCatalog.find(({ id }) => id === entry.exerciseId);
@@ -38,8 +42,16 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
   onEdit: (index: number) => void;
   onAdd: () => void;
 }) {
+  const [showReview, setShowReview] = useState(false);
+  const review = reviewWorkout(draft);
+  const finishDisabled = review.logged === 0 || saving || saveFailed;
+  const incompleteMessage = review.incomplete === 1
+    ? '1 set still needs reps or load.' : `${review.incomplete} sets still need reps or load.`;
+  const unloggedMessage = `${review.unlogged} unlogged ${review.unlogged === 1 ? 'set' : 'sets'}.`;
+  const readyMessage = review.logged === 1 ? '1 logged set is ready.' : `${review.logged} logged sets are ready.`;
+
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Workout log" onBack={onBack} disabled={saving} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.heading}>
@@ -54,7 +66,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
               {draft.exercises.map((entry, index) => {
                 const { name, detail } = workoutExerciseDetails(entry);
                 const working = entry.sets.filter(({ kind }) => kind === 'working').length;
-                const logged = entry.sets.filter((set) => set.logged).length;
+                const { logged, incomplete } = review.exercises[index];
                 const label = entry.variantId ? `${name}, ${detail}` : name;
                 return (
                   <Pressable
@@ -66,7 +78,10 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
                   >
                     <View style={styles.rowText}>
                       <Text style={styles.exercise}>{name}</Text>
-                      <Text style={styles.rowDetail}>{detail ? `${detail} · ` : ''}{working} working {working === 1 ? 'set' : 'sets'}{logged ? ` · ${logged} logged` : ''}</Text>
+                      <Text style={styles.rowDetail}>
+                        {detail ? `${detail} · ` : ''}{working} working {working === 1 ? 'set' : 'sets'}
+                        {logged ? ` · ${logged} logged` : ''}{incomplete ? ` · ${incomplete} incomplete` : ''}
+                      </Text>
                     </View>
                     <Text style={styles.link}>Edit</Text>
                   </Pressable>
@@ -83,7 +98,26 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, onRetrySave, onBac
             <Text style={styles.addText}>+ Add exercise</Text>
           </Pressable>
         </View>
+        {review.logged === 0 && <Text accessibilityLiveRegion="polite" style={styles.description}>Log a set to finish this workout.</Text>}
+        {review.incomplete > 0 && <Text accessibilityLiveRegion="polite" style={styles.description}>{incompleteMessage}</Text>}
       </ScrollView>
+      <PrimaryActionFooter
+        label="Finish workout"
+        disabled={finishDisabled}
+        onPress={() => { if (!finishDisabled) setShowReview(true); }}
+      />
+      {showReview && !finishDisabled && (
+        <WorkoutDialog
+          title="Ready to finish"
+          message={[
+            readyMessage,
+            review.incomplete > 0 && incompleteMessage,
+            review.unlogged > 0 && unloggedMessage,
+          ].filter(Boolean).join(' ')}
+          action="Back to workout"
+          onConfirm={() => setShowReview(false)}
+        />
+      )}
     </SafeAreaView>
   );
 }

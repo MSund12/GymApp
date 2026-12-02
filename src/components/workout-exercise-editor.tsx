@@ -8,9 +8,9 @@ import { ScreenHeader } from '@/components/screen-header';
 import { WorkoutDialog } from '@/components/workout-dialog';
 import { colors } from '@/constants/theme';
 import { exerciseLoadModeLabels, type ExerciseVariant } from '@/data/exercise-catalog';
-import type { WorkoutExercise, WorkoutLoad, WorkoutSet } from '@/data/workout';
+import type { WorkoutExercise, WorkoutSet } from '@/data/workout';
+import { reviewWorkoutSet, workoutLoadModes } from '@/data/workout-validation';
 
-type LoadMode = WorkoutLoad['mode'];
 type SetKind = WorkoutSet['kind'];
 const setKinds = ['warmup', 'working'] as const;
 
@@ -83,15 +83,18 @@ function SetOption({ label, setName, selected, onPress }: {
 
 function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, onChange }: {
   entry: WorkoutSet; number: number; defaultVariant?: string; variants?: readonly ExerciseVariant[];
-  modes: readonly LoadMode[]; showLoad: boolean;
+  modes: ReturnType<typeof workoutLoadModes>; showLoad: boolean;
   onChange: (change: (set: WorkoutSet) => WorkoutSet) => void;
 }) {
   const name = `${entry.kind === 'warmup' ? 'warm-up' : 'working'} set ${number}`;
-  const mode = entry.load && modes.includes(entry.load.mode) ? entry.load.mode : modes[0];
+  const { mode, kilograms, needsReps, needsLoad, canLog, status } = reviewWorkoutSet(entry, modes);
   const variantId = entry.variantId ?? defaultVariant ?? variants?.[0]?.id;
-  const kilograms = entry.load?.mode === mode && entry.load.mode !== 'bodyweight' ? entry.load.kilograms : undefined;
-  const canLog = (entry.reps ?? 0) > 0 && (mode === 'bodyweight' || kilograms !== undefined);
-  const disabled = !entry.logged && !canLog;
+  const logged = status === 'logged';
+  const disabled = !canLog;
+  const loadLabel = mode === 'assisted' ? 'assistance' : mode === 'added-weight' ? 'added weight' : 'load';
+  const missing = [needsReps ? 'at least 1 rep' : '', needsLoad ? loadLabel : ''].filter(Boolean).join(' and ');
+  const hint = status === 'incomplete' ? `Enter ${missing}.`
+    : status === 'unlogged' ? 'Mark this set as done to log it.' : '';
 
   return (
     <View style={styles.setGroup}>
@@ -108,19 +111,19 @@ function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, onCh
         <NumberField label={`Reps for ${name}`} value={entry.reps} onChange={(reps) => onChange((current) => ({ ...current, reps, logged: undefined }))} />
         <Pressable
           accessibilityRole="checkbox"
-          aria-checked={!!entry.logged}
-          accessibilityLabel={entry.logged ? `Unlog ${name}` : `Log ${name}`}
+          aria-checked={logged}
+          accessibilityLabel={logged ? `Unlog ${name}` : `Log ${name}`}
           disabled={disabled}
           onPress={() => {
             Keyboard.dismiss();
             onChange((current) => ({
-              ...current, variantId, logged: !current.logged,
+              ...current, variantId, logged: !logged,
               load: mode === 'bodyweight' ? { mode } : current.load,
             }));
           }}
-          style={({ pressed }) => [styles.check, entry.logged && styles.checked, (pressed || disabled) && styles.dimmed]}
+          style={({ pressed }) => [styles.check, logged && styles.checked, (pressed || disabled) && styles.dimmed]}
         >
-          <Text style={styles.checkText}>{entry.logged ? '✓' : '○'}</Text>
+          <Text style={styles.checkText}>{logged ? '✓' : '○'}</Text>
         </Pressable>
       </View>
       {variants && (
@@ -143,6 +146,7 @@ function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, onCh
           ))}
         </View>
       )}
+      {hint ? <Text accessibilityLiveRegion="polite" style={styles.detail}>{hint}</Text> : null}
     </View>
   );
 }
@@ -157,7 +161,7 @@ export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onCha
 }) {
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const { catalog, name, detail } = workoutExerciseDetails(exercise);
-  const modes: readonly LoadMode[] = catalog?.equipment === 'bodyweight' ? ['bodyweight'] : catalog?.loadModes ?? ['weight'];
+  const modes = workoutLoadModes(catalog);
   const showLoad = modes.some((mode) => mode !== 'bodyweight');
   const indexed = exercise.sets.map((entry, index) => ({ entry, index }));
   const groups = setKinds.map((kind) => ({ kind, entries: indexed.filter(({ entry }) => entry.kind === kind) }));

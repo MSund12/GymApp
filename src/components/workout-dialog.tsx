@@ -9,10 +9,10 @@ export function WorkoutDialog({ title, name, message, action, onConfirm, onCance
   message: string;
   action: string;
   onConfirm: () => void;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   return (
-    <Modal transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal transparent animationType="fade" onRequestClose={onCancel ?? onConfirm}>
       <View style={styles.scrim}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled">
           <View accessibilityViewIsModal role="dialog" accessibilityLabel={title} style={styles.card}>
@@ -22,9 +22,11 @@ export function WorkoutDialog({ title, name, message, action, onConfirm, onCance
               <Text style={styles.description}>{message}</Text>
             </View>
             <PrimaryAction label={action} onPress={onConfirm} />
-            <Pressable accessibilityRole="button" onPress={onCancel} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
+            {onCancel && (
+              <Pressable accessibilityRole="button" onPress={onCancel} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+            )}
           </View>
         </ScrollView>
       </View>
