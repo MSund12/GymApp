@@ -34,6 +34,9 @@ export default function WebTabLayout() {
           ),
         }}
       />
+      <Tabs.Protected guard={false}>
+        <Tabs.Screen name="workouts" />
+      </Tabs.Protected>
     </Tabs>
   );
 }

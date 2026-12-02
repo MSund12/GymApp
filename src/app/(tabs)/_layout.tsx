@@ -20,6 +20,10 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon src={require('../../../assets/weighing-scale.png')} />
         <NativeTabs.Trigger.Label>Weight</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="workouts">
+        <NativeTabs.Trigger.Icon src={require('../../../assets/workouts-tab.png')} />
+        <NativeTabs.Trigger.Label>Workouts</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
