@@ -2,7 +2,9 @@ import { isValidDate } from '../utils/weight';
 import { getGymDatabase } from './gym-database';
 import { isRoutineExerciseList, type Routine } from './routine';
 import { getRoutine } from './routine-storage';
-import type { WorkoutDraft, WorkoutExercise, WorkoutRecord, WorkoutRoutineSnapshot, WorkoutSet } from './workout';
+import { WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
+
+export { WorkoutAlreadyOpenError } from './workout';
 
 type WorkoutRow = {
   id: string;
@@ -15,16 +17,6 @@ type WorkoutRow = {
 };
 
 type Completion = Pick<WorkoutRecord, 'finishedAt' | 'localDate'>;
-
-export class WorkoutAlreadyOpenError extends Error {
-  readonly draft: WorkoutDraft;
-
-  constructor(draft: WorkoutDraft) {
-    super('A workout draft is already open.');
-    this.name = 'WorkoutAlreadyOpenError';
-    this.draft = draft;
-  }
-}
 
 const openDraftsQuery = 'SELECT * FROM workouts WHERE finished_at IS NULL ORDER BY started_at DESC, id';
 const pendingWrites = new Map<WorkoutDraft['id'], Promise<unknown>>();
@@ -57,11 +49,11 @@ function isWorkoutLoad(value: unknown) {
 
 function isWorkoutSet(value: unknown) {
   if (!isObject(value)) return false;
-  const { kind, variantId, reps, load } = value;
+  const { kind, variantId, reps, load, logged } = value;
   return (kind === 'warmup' || kind === 'working') &&
     (variantId === undefined || isId(variantId)) &&
     (reps === undefined || (typeof reps === 'number' && Number.isSafeInteger(reps) && reps >= 0)) &&
-    isWorkoutLoad(load);
+    isWorkoutLoad(load) && (logged === undefined || typeof logged === 'boolean');
 }
 
 function readExercises(value: unknown): readonly WorkoutExercise[] {
@@ -132,16 +124,7 @@ async function writeWorkout(workout: WorkoutDraft, completion?: Completion) {
   ]);
 }
 
-export async function startRoutineWorkout(routineId: Routine['id']): Promise<WorkoutDraft | null> {
-  const routine = await getRoutine(routineId);
-  if (!routine) return null;
-
-  const plan = { name: routine.name, exercises: routine.exercises };
-  const exercises: WorkoutExercise[] = plan.exercises.map(({ exerciseId, variantId, targetWorkingSets }) => ({
-    exerciseId,
-    variantId,
-    sets: Array.from({ length: targetWorkingSets }, (): WorkoutSet => ({ kind: 'working', variantId })),
-  }));
+async function startWorkout(exercises: readonly WorkoutExercise[], routine?: WorkoutRoutineSnapshot): Promise<WorkoutDraft> {
   const database = await getGymDatabase();
   // Check for an open draft in the insert so concurrent starts cannot pass the guard together.
   const row = await database.getFirstAsync<WorkoutRow>(`
@@ -149,12 +132,30 @@ export async function startRoutineWorkout(routineId: Routine['id']): Promise<Wor
     SELECT lower(hex(randomblob(16))), ?, ?, ?, ?
     WHERE NOT EXISTS (SELECT 1 FROM workouts WHERE finished_at IS NULL)
     RETURNING *
-  `, Date.now(), routine.id, JSON.stringify(plan), JSON.stringify(exercises));
+  `, Date.now(), routine?.id ?? null,
+  routine ? JSON.stringify({ name: routine.name, exercises: routine.exercises }) : null,
+  JSON.stringify(exercises));
   if (row) return readDraft(row);
 
   const existing = await getActiveWorkoutDraft();
   if (existing) throw new WorkoutAlreadyOpenError(existing);
-  throw new Error('Could not start the routine workout.');
+  throw new Error('Could not start the workout.');
+}
+
+export async function startRoutineWorkout(routineId: Routine['id']): Promise<WorkoutDraft | null> {
+  const routine = await getRoutine(routineId);
+  if (!routine) return null;
+
+  const exercises: WorkoutExercise[] = routine.exercises.map(({ exerciseId, variantId, targetWorkingSets }) => ({
+    exerciseId,
+    variantId,
+    sets: Array.from({ length: targetWorkingSets }, (): WorkoutSet => ({ kind: 'working', variantId })),
+  }));
+  return startWorkout(exercises, routine);
+}
+
+export function startEmptyWorkout() {
+  return startWorkout([]);
 }
 
 export async function saveWorkoutDraft(draft: WorkoutDraft): Promise<void> {

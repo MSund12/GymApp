@@ -1,17 +1,21 @@
-import { Link, useFocusEffect } from 'expo-router';
+import { Link, router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { PrimaryAction } from '@/components/primary-action';
+import { WorkoutDialog } from '@/components/workout-dialog';
 import { colors } from '@/constants/theme';
 import { routineWeekdayLabels, type Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
+import { workoutTitle, type WorkoutDraft } from '@/data/workout';
+import { getActiveWorkoutDraft, startEmptyWorkout, startRoutineWorkout, WorkoutAlreadyOpenError } from '@/data/workout-storage';
 
 type RoutinesState =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; routines: Routine[] };
 
-function RoutineCard({ routine }: { routine: Routine }) {
+function RoutineCard({ routine, starting, onStart }: { routine: Routine; starting: boolean; onStart: () => void }) {
   const exerciseCount = routine.exercises.length;
   const setCount = routine.exercises.reduce((total, exercise) => total + exercise.targetWorkingSets, 0);
   const schedule = routine.weekdays.map((day) => routineWeekdayLabels[day]).join(', ');
@@ -23,11 +27,22 @@ function RoutineCard({ routine }: { routine: Routine }) {
         {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'} · {setCount} {setCount === 1 ? 'working set' : 'working sets'}
       </Text>
       <Text style={styles.schedule}>{schedule || 'No repeat days'}</Text>
-      <Link href={{ pathname: '/routine-editor', params: { routineId: routine.id } }} push asChild>
-        <Pressable accessibilityLabel={`Edit ${routine.name}`} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-          <Text style={styles.createButtonText}>Edit</Text>
+      <View style={styles.routineActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Start ${routine.name}`}
+          disabled={starting}
+          onPress={onStart}
+          style={({ pressed }) => [styles.edit, styles.start, (pressed || starting) && styles.pressed]}
+        >
+          <Text style={styles.createButtonText}>Start</Text>
         </Pressable>
-      </Link>
+        <Link href={{ pathname: '/routine-editor', params: { routineId: routine.id } }} push asChild>
+          <Pressable accessibilityLabel={`Edit ${routine.name}`} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+            <Text style={styles.createButtonText}>Edit</Text>
+          </Pressable>
+        </Link>
+      </View>
     </View>
   );
 }
@@ -35,6 +50,12 @@ function RoutineCard({ routine }: { routine: Routine }) {
 export default function WorkoutsScreen() {
   const [state, setState] = useState<RoutinesState>({ status: 'loading' });
   const latestRequest = useRef(0);
+  const navigation = useNavigation();
+  const [activeWorkout, setActiveWorkout] = useState<WorkoutDraft | null>(null);
+  const [resumePrompt, setResumePrompt] = useState<WorkoutDraft | null>(null);
+  const [startError, setStartError] = useState('');
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
 
   const loadRoutines = useCallback(async () => {
     const request = ++latestRequest.current;
@@ -50,61 +71,126 @@ export default function WorkoutsScreen() {
 
   useFocusEffect(useCallback(() => {
     void loadRoutines();
-    return () => { latestRequest.current += 1; };
+    let focused = true;
+    void getActiveWorkoutDraft().then((draft) => {
+      if (focused) setActiveWorkout(draft);
+    }, () => {});
+    return () => {
+      focused = false;
+      latestRequest.current += 1;
+    };
   }, [loadRoutines]));
 
+  function openWorkout(draft: WorkoutDraft) {
+    setResumePrompt(null);
+    router.push({ pathname: '/active-workout', params: { workoutId: draft.id } });
+  }
+
+  async function startWorkout(routineId?: Routine['id']) {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
+    setStartError('');
+    try {
+      const draft = routineId ? await startRoutineWorkout(routineId) : await startEmptyWorkout();
+      if (!navigation.isFocused()) return;
+      if (draft) {
+        setActiveWorkout(draft);
+        openWorkout(draft);
+      } else {
+        setStartError('This routine is no longer available.');
+        void loadRoutines();
+      }
+    } catch (error) {
+      if (!navigation.isFocused()) return;
+      if (error instanceof WorkoutAlreadyOpenError) {
+        setActiveWorkout(error.draft);
+        setResumePrompt(error.draft);
+      } else {
+        setStartError('Couldn’t start the workout. Try again.');
+      }
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  }
+
   return (
-    <FlatList
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      data={state.status === 'ready' ? state.routines : []}
-      keyExtractor={(routine) => routine.id}
-      renderItem={({ item }) => <RoutineCard routine={item} />}
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
-      ListHeaderComponent={(
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
-          <View style={styles.sectionHeading}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Your routines</Text>
-            {state.status === 'ready' && state.routines.length > 0 && (
-              <Link href="/routine-editor" push asChild>
-                <Pressable accessibilityLabel="Create routine" style={({ pressed }) => [styles.createLink, pressed && styles.pressed]}>
-                  <Text style={styles.createLinkText}>+ Create</Text>
-                </Pressable>
-              </Link>
-            )}
+    <>
+      <FlatList
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        data={state.status === 'ready' ? state.routines : []}
+        keyExtractor={(routine) => routine.id}
+        renderItem={({ item }) => <RoutineCard routine={item} starting={starting} onStart={() => void startWorkout(item.id)} />}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={(
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+            <View style={styles.quickStart}>
+              <Text style={styles.quickTitle}>{activeWorkout ? 'Workout in progress' : 'Start a workout'}</Text>
+              <Text style={styles.quickDetail}>
+                {activeWorkout ? workoutTitle(activeWorkout) : 'Choose exercises and log your sets as you go.'}
+              </Text>
+              <PrimaryAction
+                label={activeWorkout ? 'Resume workout' : 'Start workout'}
+                disabled={starting}
+                onPress={() => activeWorkout ? openWorkout(activeWorkout) : void startWorkout()}
+              />
+            </View>
+            {startError ? <Text accessibilityRole="alert" style={styles.errorText}>{startError}</Text> : null}
+            <View style={styles.sectionHeading}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>Your routines</Text>
+              {state.status === 'ready' && state.routines.length > 0 && (
+                <Link href="/routine-editor" push asChild>
+                  <Pressable accessibilityLabel="Create routine" style={({ pressed }) => [styles.createLink, pressed && styles.pressed]}>
+                    <Text style={styles.createLinkText}>+ Create</Text>
+                  </Pressable>
+                </Link>
+              )}
+            </View>
           </View>
-        </View>
-      )}
-      ListEmptyComponent={state.status === 'loading' ? (
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
-          <Text accessibilityLiveRegion="polite" style={styles.routineDetail}>Loading routines…</Text>
-        </View>
-      ) : state.status === 'error' ? (
-        <View style={styles.errorCard}>
-          <Text accessibilityRole="alert" style={styles.errorText}>Couldn’t load your routines.</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={loadRoutines}
-            style={styles.retry}
-          >
-            <Text style={styles.retryText}>Try again</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <View style={styles.emptyCard}>
-          <Text style={styles.sectionTitle}>No routines yet</Text>
-          <Text style={styles.routineDetail}>Save a set of exercises you can repeat.</Text>
-          <Link href="/routine-editor" push asChild>
-            <Pressable style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}>
-              <Text style={styles.createButtonText}>Create routine</Text>
+        )}
+        ListEmptyComponent={state.status === 'loading' ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accent} />
+            <Text accessibilityLiveRegion="polite" style={styles.routineDetail}>Loading routines…</Text>
+          </View>
+        ) : state.status === 'error' ? (
+          <View style={styles.errorCard}>
+            <Text accessibilityRole="alert" style={styles.errorText}>Couldn’t load your routines.</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={loadRoutines}
+              style={styles.retry}
+            >
+              <Text style={styles.retryText}>Try again</Text>
             </Pressable>
-          </Link>
-        </View>
+          </View>
+        ) : (
+          <View style={styles.emptyCard}>
+            <Text style={styles.sectionTitle}>No routines yet</Text>
+            <Text style={styles.routineDetail}>Save a set of exercises you can repeat.</Text>
+            <Link href="/routine-editor" push asChild>
+              <Pressable style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}>
+                <Text style={styles.createButtonText}>Create routine</Text>
+              </Pressable>
+            </Link>
+          </View>
+        )}
+      />
+      {resumePrompt && (
+        <WorkoutDialog
+          title="Workout in progress"
+          name={workoutTitle(resumePrompt)}
+          message="Resume your current workout to keep your progress."
+          action="Resume workout"
+          onConfirm={() => openWorkout(resumePrompt)}
+          onCancel={() => setResumePrompt(null)}
+        />
       )}
-    />
+    </>
   );
 }
 
@@ -115,6 +201,9 @@ const styles = StyleSheet.create({
     paddingTop: 20, paddingBottom: 24,
   },
   header: { gap: 20, paddingBottom: 12 },
+  quickStart: { gap: 8, padding: 16, borderRadius: 20, backgroundColor: colors.highlight },
+  quickTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  quickDetail: { color: colors.onBlue, fontSize: 13, lineHeight: 18, marginBottom: 4 },
   sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   createButton: {
     minHeight: 48, marginTop: 8, alignItems: 'center', justifyContent: 'center',
@@ -131,11 +220,13 @@ const styles = StyleSheet.create({
   routineName: { color: colors.text, fontSize: 16, lineHeight: 20, fontWeight: '700' },
   routineDetail: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   schedule: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  routineActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   edit: {
     alignSelf: 'flex-start', minWidth: 72, minHeight: 44, marginTop: 2,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6,
     borderWidth: 1, borderColor: colors.border, borderRadius: 12,
   },
+  start: { backgroundColor: colors.control, borderColor: colors.control },
   separator: { height: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   errorCard: { backgroundColor: colors.errorSurface, borderRadius: 12, padding: 14 },

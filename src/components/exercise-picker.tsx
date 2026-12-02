@@ -79,8 +79,9 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
   );
 }
 
-function PickerCatalog({ added, onPressExercise }: {
+function PickerCatalog({ added, forWorkout, onPressExercise }: {
   added?: ReadonlySet<string>;
+  forWorkout?: boolean;
   onPressExercise: (exercise: Exercise) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -100,7 +101,7 @@ function PickerCatalog({ added, onPressExercise }: {
       ListHeaderComponent={(
         <View style={styles.catalogHeader}>
           <View style={styles.heading}>
-            <Text style={styles.title} accessibilityRole="header">{added ? 'Add to routine' : 'Add exercise'}</Text>
+            <Text style={styles.title} accessibilityRole="header">{added && !forWorkout ? 'Add to routine' : 'Add exercise'}</Text>
             <Text style={styles.description}>Find an exercise by name, equipment, or muscle group.</Text>
           </View>
           <View style={styles.search}>
@@ -230,20 +231,21 @@ function VariationPicker({ exercise, variants, added, onSelect }: {
   );
 }
 
-export function ExercisePicker({ exercise, added, onBack, onChooseVariation, onSelect }: {
+export function ExercisePicker({ exercise, added, forWorkout, onBack, onChooseVariation, onSelect }: {
   exercise?: Exercise;
   added?: ReadonlySet<string>;
+  forWorkout?: boolean;
   onBack: () => void;
   onChooseVariation: (exerciseId: string) => void;
   onSelect: (selection: ExerciseSelection) => void;
 }) {
   return (
     <SafeAreaView style={styles.screen} edges={exercise ? ['top', 'left', 'right'] : undefined}>
-      <ScreenHeader title={exercise ? 'Exercise details' : added ? 'Routines' : 'Exercise catalog'} onBack={onBack} />
+      <ScreenHeader title={exercise ? 'Exercise details' : forWorkout ? 'Workout log' : added ? 'Routines' : 'Exercise catalog'} onBack={onBack} />
       {exercise?.variants ? (
         <VariationPicker exercise={exercise} variants={exercise.variants} added={added} onSelect={onSelect} />
       ) : (
-        <PickerCatalog added={added} onPressExercise={(entry) => {
+        <PickerCatalog added={added} forWorkout={forWorkout} onPressExercise={(entry) => {
           if (entry.variants) onChooseVariation(entry.id);
           else onSelect({ exerciseId: entry.id });
         }} />

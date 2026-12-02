@@ -1,0 +1,50 @@
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { PrimaryAction } from '@/components/primary-action';
+import { colors } from '@/constants/theme';
+
+export function WorkoutDialog({ title, name, message, action, onConfirm, onCancel }: {
+  title: string;
+  name?: string;
+  message: string;
+  action: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.scrim}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled">
+          <View accessibilityViewIsModal role="dialog" accessibilityLabel={title} style={styles.card}>
+            <View style={styles.copy}>
+              <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+              {name && <Text style={styles.name}>{name}</Text>}
+              <Text style={styles.description}>{message}</Text>
+            </View>
+            <PrimaryAction label={action} onPress={onConfirm} />
+            <Pressable accessibilityRole="button" onPress={onCancel} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.55)' },
+  scroll: { flex: 1 },
+  center: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 22 },
+  card: {
+    width: '100%', maxWidth: 344, padding: 20, gap: 12, backgroundColor: colors.surface,
+    borderRadius: 20, borderWidth: 1, borderColor: colors.border,
+  },
+  copy: { gap: 6 },
+  title: { color: colors.text, fontSize: 22, fontWeight: '700' },
+  name: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  description: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  cancel: { minHeight: 48, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 8 },
+  cancelText: { color: colors.accent, fontSize: 15, fontWeight: '500', textAlign: 'center' },
+  pressed: { opacity: 0.75 },
+});

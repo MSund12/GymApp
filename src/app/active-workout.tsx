@@ -1,0 +1,144 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
+
+import { ActiveWorkoutLog, WorkoutLoadStatus } from '@/components/active-workout-log';
+import { WorkoutExerciseEditor } from '@/components/workout-exercise-editor';
+import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
+import type { WorkoutDraft, WorkoutExercise } from '@/data/workout';
+import { getWorkoutDraft, updateWorkoutDraft } from '@/data/workout-storage';
+
+type State = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; draft: WorkoutDraft };
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/workouts');
+}
+
+function WorkoutSession({ workoutId }: { workoutId?: string }) {
+  const { exerciseId, variantId, pickRequest } = useLocalSearchParams<{
+    exerciseId?: string; variantId?: string; pickRequest?: string;
+  }>();
+  const [state, setState] = useState<State>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [exerciseIndex, setExerciseIndex] = useState<number | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
+  const draftRef = useRef<WorkoutDraft | null>(null);
+  const revision = useRef(0);
+  const pickSequence = useRef(0);
+  const pendingPick = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    const load = workoutId ? getWorkoutDraft(workoutId) : Promise.resolve(null);
+    void load.then((draft) => {
+      if (!active) return;
+      draftRef.current = draft;
+      setState(draft ? { status: 'ready', draft } : { status: 'missing' });
+    }, () => { if (active) setState({ status: 'error' }); });
+    return () => { active = false; };
+  }, [attempt, workoutId]);
+
+  const save = useCallback((draft: WorkoutDraft) => {
+    const request = ++revision.current;
+    setSaveStatus('saving');
+    void updateWorkoutDraft(draft.id, () => draft.exercises).then((saved) => {
+      if (request !== revision.current) return;
+      setSaveStatus('saved');
+      if (!saved) {
+        draftRef.current = null;
+        setState({ status: 'missing' });
+      }
+    }, () => { if (request === revision.current) setSaveStatus('error'); });
+  }, []);
+
+  const edit = useCallback((change: (exercises: WorkoutDraft['exercises']) => WorkoutDraft['exercises']) => {
+    const current = draftRef.current;
+    if (!current) return;
+    const exercises = change(current.exercises);
+    if (exercises === current.exercises) return;
+    const draft = { ...current, exercises };
+    draftRef.current = draft;
+    setState({ status: 'ready', draft });
+    save(draft);
+  }, [save]);
+
+  useFocusEffect(useCallback(() => {
+    if (!pickRequest || pickRequest !== pendingPick.current) return;
+    pendingPick.current = undefined;
+    router.setParams<'/active-workout'>({ exerciseId: undefined, variantId: undefined, pickRequest: undefined });
+    const exercise = exerciseCatalog.find((entry) => entry.id === exerciseId);
+    if (!exercise) return;
+    const variant = exercise.variants?.find((option) => option.id === variantId);
+    if ((exercise.variants || variantId) && !variant) return;
+
+    const selection = { exerciseId: exercise.id, variantId: variant?.id };
+    edit((current) => current.some((entry) => exerciseSelectionKey(entry) === exerciseSelectionKey(selection))
+      ? current
+      : [...current, { ...selection, sets: [{ kind: 'working', variantId: variant?.id }] }]);
+  }, [edit, exerciseId, pickRequest, variantId]));
+
+  function closeExercise() {
+    Keyboard.dismiss();
+    setExerciseIndex(null);
+  }
+
+  usePreventRemove(exerciseIndex !== null || saveStatus === 'saving', () => {
+    if (exerciseIndex !== null) closeExercise();
+  });
+
+  if (state.status !== 'ready') {
+    return <WorkoutLoadStatus status={state.status} onBack={goBack} onRetry={() => {
+      setState({ status: 'loading' });
+      setAttempt((value) => value + 1);
+    }} />;
+  }
+
+  const { draft } = state;
+  const selected = exerciseIndex === null ? undefined : draft.exercises[exerciseIndex];
+  const retrySave = () => { if (draftRef.current) save(draftRef.current); };
+  if (selected && exerciseIndex !== null) {
+    function changeExercise(change: (entry: WorkoutExercise) => WorkoutExercise) {
+      edit((current) => current.map((entry, index) => index === exerciseIndex ? change(entry) : entry));
+    }
+
+    return (
+      <WorkoutExerciseEditor
+        exercise={selected}
+        saveFailed={saveStatus === 'error'}
+        onRetrySave={retrySave}
+        onChange={changeExercise}
+        onRemove={() => {
+          edit((exercises) => exercises.filter((_, index) => index !== exerciseIndex));
+          closeExercise();
+        }}
+        onDone={closeExercise}
+      />
+    );
+  }
+
+  return (
+    <ActiveWorkoutLog
+      draft={draft}
+      saving={saveStatus === 'saving'}
+      saveFailed={saveStatus === 'error'}
+      onRetrySave={retrySave}
+      onBack={goBack}
+      onEdit={setExerciseIndex}
+      onAdd={() => {
+        const request = String(++pickSequence.current);
+        pendingPick.current = request;
+        router.push({ pathname: '/exercise-picker', params: {
+          workoutId: draft.id, pickRequest: request,
+          added: draft.exercises.map(exerciseSelectionKey).join(','),
+        } });
+      }}
+    />
+  );
+}
+
+export default function ActiveWorkoutScreen() {
+  const { workoutId } = useLocalSearchParams<{ workoutId?: string }>();
+  return <WorkoutSession key={workoutId} workoutId={workoutId} />;
+}
