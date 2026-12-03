@@ -17,6 +17,7 @@ export type WorkoutSet = {
   readonly reps?: number;
   readonly load?: WorkoutLoad;
   readonly logged?: boolean;
+  readonly loggedAt?: number;
 };
 
 export type WorkoutExercise = ExerciseSelection & {

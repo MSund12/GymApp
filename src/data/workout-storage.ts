@@ -1,6 +1,7 @@
 import { isValidDate, localDateKey } from '../utils/weight';
 import type { ExerciseSelection } from './exercise-catalog';
 import { getGymDatabase } from './gym-database';
+import { changeRestTimer, defaultRestTimer, isRestTimer, type RestTimer, type RestTimerAction } from './rest-timer';
 import { isRoutineExerciseList, type Routine } from './routine';
 import { getRoutine } from './routine-storage';
 import { initialWorkoutExercise, workoutRoutineId, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
@@ -52,10 +53,11 @@ function isWorkoutLoad(value: unknown) {
 
 function isWorkoutSet(value: unknown) {
   if (!isObject(value)) return false;
-  const { kind, variantId, reps, load, logged } = value;
+  const { kind, variantId, reps, load, logged, loggedAt } = value;
   return (kind === 'warmup' || kind === 'working') &&
     (variantId === undefined || isId(variantId)) &&
     (reps === undefined || (typeof reps === 'number' && Number.isSafeInteger(reps) && reps >= 0)) &&
+    (loggedAt === undefined || (typeof loggedAt === 'number' && Number.isSafeInteger(loggedAt) && loggedAt > 0)) &&
     isWorkoutLoad(load) && (logged === undefined || typeof logged === 'boolean');
 }
 
@@ -115,7 +117,8 @@ async function writeWorkout(workout: WorkoutDraft, completion?: Completion) {
     ON CONFLICT (id) DO UPDATE SET
       finished_at = excluded.finished_at,
       local_date = excluded.local_date,
-      exercises_json = excluded.exercises_json
+      exercises_json = excluded.exercises_json,
+      rest_timer_json = CASE WHEN excluded.finished_at IS NULL THEN workouts.rest_timer_json ELSE NULL END
     WHERE workouts.finished_at IS NULL
   `, [
     workout.id,
@@ -209,6 +212,37 @@ export async function getWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutDr
   return row ? readDraft(row) : null;
 }
 
+async function readWorkoutRestTimer(id: WorkoutDraft['id']): Promise<RestTimer | null> {
+  const database = await getGymDatabase();
+  const row = await database.getFirstAsync<{ rest_timer_json: string | null }>(
+    'SELECT rest_timer_json FROM workouts WHERE id = ? AND finished_at IS NULL', id,
+  );
+  if (!row) return null;
+  if (row.rest_timer_json === null) return defaultRestTimer;
+  const timer: unknown = JSON.parse(row.rest_timer_json);
+  if (!isRestTimer(timer)) throw new Error('Invalid workout rest timer.');
+  return timer;
+}
+
+export async function getWorkoutRestTimer(id: WorkoutDraft['id']): Promise<RestTimer | null> {
+  await pendingWrites.get(id)?.catch(() => {});
+  return readWorkoutRestTimer(id);
+}
+
+export function updateWorkoutRestTimer(id: WorkoutDraft['id'], action: RestTimerAction): Promise<RestTimer | null> {
+  return queueWorkoutWrite(id, async () => {
+    const timer = await readWorkoutRestTimer(id);
+    if (!timer) return null;
+    const next = changeRestTimer(timer, action, Date.now());
+    if (next === timer) return timer;
+    const database = await getGymDatabase();
+    const saved = await database.runAsync(
+      'UPDATE workouts SET rest_timer_json = ? WHERE id = ? AND finished_at IS NULL', JSON.stringify(next), id,
+    );
+    return saved.changes ? next : null;
+  });
+}
+
 export async function listWorkoutDrafts(): Promise<WorkoutDraft[]> {
   const database = await getGymDatabase();
   const rows = await database.getAllAsync<WorkoutRow>(openDraftsQuery);
@@ -243,7 +277,7 @@ export function finishWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutRecor
     const database = await getGymDatabase();
     // Save the sets and mark the same row complete together. A removed draft cannot be recreated here.
     const saved = await database.getFirstAsync<{ id: WorkoutRecord['id'] }>(`
-      UPDATE workouts SET finished_at = ?, local_date = ?, exercises_json = ?
+      UPDATE workouts SET finished_at = ?, local_date = ?, exercises_json = ?, rest_timer_json = NULL
       WHERE id = ? AND finished_at IS NULL
       RETURNING id
     `, finishedAt, localDateKey(new Date(finishedAt)), JSON.stringify(exercises), id);

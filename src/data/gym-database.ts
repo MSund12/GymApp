@@ -1,6 +1,6 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 let databasePromise: Promise<SQLiteDatabase> | undefined;
 
 async function openGymDatabase() {
@@ -9,7 +9,7 @@ async function openGymDatabase() {
     await database.withExclusiveTransactionAsync(async (transaction) => {
       const version = (await transaction.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version;
       if (version === SCHEMA_VERSION) return;
-      if (version !== 0 && version !== 1 && version !== 2) {
+      if (version !== 0 && version !== 1 && version !== 2 && version !== 3) {
         throw new Error(`Unsupported gym database version ${version ?? 'unknown'}.`);
       }
 
@@ -43,12 +43,17 @@ async function openGymDatabase() {
         `);
       }
 
-      // Keep the original routine ID with its snapshot when the current link is cleared.
+      if (version < 3) {
+        // Keep the original routine ID with its snapshot when the current link is cleared.
+        await transaction.execAsync(`
+          ALTER TABLE workouts RENAME COLUMN routine_id TO routine_snapshot_id;
+          ALTER TABLE workouts ADD COLUMN routine_id TEXT
+            CHECK (routine_id IS NULL OR (routine_snapshot_id IS NOT NULL AND routine_id = routine_snapshot_id));
+          UPDATE workouts SET routine_id = routine_snapshot_id WHERE routine_snapshot_id IN (SELECT id FROM routines);
+        `);
+      }
       await transaction.execAsync(`
-        ALTER TABLE workouts RENAME COLUMN routine_id TO routine_snapshot_id;
-        ALTER TABLE workouts ADD COLUMN routine_id TEXT
-          CHECK (routine_id IS NULL OR (routine_snapshot_id IS NOT NULL AND routine_id = routine_snapshot_id));
-        UPDATE workouts SET routine_id = routine_snapshot_id WHERE routine_snapshot_id IN (SELECT id FROM routines);
+        ALTER TABLE workouts ADD COLUMN rest_timer_json TEXT;
         PRAGMA user_version = ${SCHEMA_VERSION};
       `);
     });

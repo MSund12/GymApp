@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
+import { WorkoutLogHeading } from '@/components/workout-log-heading';
 import { colors } from '@/constants/theme';
 import { equipmentLabels, exerciseCatalog, muscleGroupLabels, muscles, type ExerciseSelection } from '@/data/exercise-catalog';
 import { workoutTitle, type WorkoutDraft } from '@/data/workout';
@@ -60,10 +61,12 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
         trailingAction={{ label: 'Discard', accessibilityLabel: 'Discard workout', onPress: onDiscard, disabled: finishing }}
       />
       <ScrollView contentContainerStyle={styles.content} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <View style={styles.heading}>
-          <Text accessibilityRole="header" style={styles.title}>{workoutTitle(draft)}</Text>
-          <Text style={styles.description}>Workout in progress</Text>
-        </View>
+        {Platform.OS === 'web' ? (
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.title}>{workoutTitle(draft)}</Text>
+            <Text style={styles.description}>Workout in progress</Text>
+          </View>
+        ) : <WorkoutLogHeading draft={draft} disabled={saving || finishing} />}
         {saveFailed && <WorkoutSaveError onRetry={onRetrySave} />}
         {finishFailed && (
           <View style={styles.errorCard}>

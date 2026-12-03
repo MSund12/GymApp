@@ -119,8 +119,9 @@ function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, high
           disabled={disabled}
           onPress={() => {
             Keyboard.dismiss();
+            const loggedAt = logged ? undefined : Date.now();
             onChange((current) => ({
-              ...current, variantId, logged: !logged,
+              ...current, variantId, logged: !logged, loggedAt,
               load: mode === 'bodyweight' ? { mode } : current.load,
             }));
           }}
