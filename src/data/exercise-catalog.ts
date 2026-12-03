@@ -120,6 +120,14 @@ export type Exercise = {
     }
 );
 
+export function exerciseMuscleTargets(exercise: Exercise, variant?: ExerciseVariant) {
+  return {
+    primary: variant?.primaryMuscles ?? exercise.primaryMuscles,
+    secondPrimary: variant?.secondPrimaryMuscle ?? exercise.secondPrimaryMuscle,
+    secondary: variant?.secondaryMuscles ?? exercise.secondaryMuscles,
+  };
+}
+
 // Keep exercise and variant IDs stable when editing display names.
 export const exerciseCatalog: readonly Exercise[] = [
   {

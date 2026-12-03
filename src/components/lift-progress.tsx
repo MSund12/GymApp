@@ -1,10 +1,11 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { workoutExerciseDetails } from '@/components/active-workout-log';
 import { LiftTrend } from '@/components/lift-trend';
 import { PrimaryAction } from '@/components/primary-action';
+import { ProgressViewSwitch } from '@/components/progress-view-switch';
 import { ScreenHeader } from '@/components/screen-header';
 import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { colors } from '@/constants/theme';
@@ -49,6 +50,7 @@ export function LiftProgress({ detail = false }: { detail?: boolean }) {
       }} />}
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         {!detail && <Text accessibilityRole="header" style={styles.title}>Progress</Text>}
+        {!detail && Platform.OS !== 'web' && <ProgressViewSwitch current="lifts" />}
         {state.status === 'loading' && (
           <ActivityIndicator accessibilityLabel="Loading lift history" color={colors.accent} />
         )}

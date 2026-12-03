@@ -11,6 +11,7 @@ import {
   attachmentLabels,
   equipmentLabels,
   exerciseCatalog,
+  exerciseMuscleTargets,
   exerciseSelectionKey,
   muscleGroupLabels,
   muscles,
@@ -189,9 +190,7 @@ function VariationPicker({ exercise, variants, added, busy, onSelect }: {
     ...exerciseGroups(exercise).map((group) => muscleGroupLabels[group]),
     attachment && attachmentLabels[attachment],
   ].filter(Boolean).join(' · ');
-  const primary = variant.primaryMuscles ?? exercise.primaryMuscles;
-  const secondary = variant.secondaryMuscles ?? exercise.secondaryMuscles;
-  const secondPrimary = variant.secondPrimaryMuscle ?? exercise.secondPrimaryMuscle;
+  const { primary, secondary, secondPrimary } = exerciseMuscleTargets(exercise, variant);
   const targets = [
     { label: 'Primary', value: primary.map((muscle) => muscles[muscle].label).join(', ') },
     { label: 'Second primary', value: secondPrimary && muscles[secondPrimary].label },
