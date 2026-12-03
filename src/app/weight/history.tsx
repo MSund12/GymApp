@@ -25,7 +25,7 @@ export default function WeightHistoryScreen() {
           <View style={styles.header}>
             <View style={styles.heading}>
               <Text accessibilityRole="header" style={weightStyles.title}>Weight history</Text>
-              <Text style={weightStyles.muted}>Browse and edit your saved weigh-ins.</Text>
+              <Text style={[weightStyles.muted, styles.subtitle]}>Browse and edit your saved weigh-ins.</Text>
             </View>
             <ImportWeightsButton heading={currentMonth} />
             <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
@@ -40,7 +40,7 @@ export default function WeightHistoryScreen() {
         renderItem={({ item, index }) => (
           <View style={styles.group}>
             {(index > 0 && entries[index - 1].date.slice(0, 7) !== item.date.slice(0, 7)) && (
-              <Text accessibilityRole="header" style={weightStyles.heading}>
+              <Text accessibilityRole="header" style={weightStyles.month}>
                 {formatDate(item.date, { month: 'long', year: 'numeric' })}
               </Text>
             )}
@@ -59,8 +59,9 @@ export default function WeightHistoryScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingTop: 10, paddingBottom: 24 },
-  header: { gap: 12, paddingBottom: 10 },
+  header: { gap: 11, paddingBottom: 11 },
   heading: { gap: 4 },
+  subtitle: { lineHeight: 18 },
   group: { gap: 8 },
   separator: { height: 6 },
 });

@@ -3,16 +3,19 @@ export type WeightEntry = { date: string; kilograms: number };
 export type WeightData = { unit: WeightUnit; entries: WeightEntry[] };
 
 export const POUNDS_PER_KILOGRAM = 2.2046226218;
+const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
 
 export function today() {
   return localDateKey(new Date());
 }
 
 export function lastFourWeeks(entries: WeightEntry[], through: string) {
-  const start = new Date(`${through}T12:00:00`);
-  start.setDate(start.getDate() - 28);
-  const firstDate = localDateKey(start);
+  const firstDate = dateKeyFromTimestamp(Date.parse(through) - FOUR_WEEKS_MS);
   return entries.filter(({ date }) => date >= firstDate && date <= through);
+}
+
+function dateKeyFromTimestamp(timestamp: number) {
+  return new Date(timestamp).toISOString().slice(0, 10);
 }
 
 export function fourWeekChange(entries: WeightEntry[], unit: WeightUnit) {
@@ -74,8 +77,8 @@ export function readWeightData(raw: string | null): WeightData {
   return { unit: data.unit, entries: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)) };
 }
 
-export function chartSeries(entries: WeightEntry[], unit: WeightUnit) {
-  if (!entries.length) return null;
+export function chartSeries(entries: WeightEntry[], unit: WeightUnit, through: string) {
+  if (entries.length < 2) return null;
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
   const values = sorted.map((entry) => displayWeight(entry.kilograms, unit));
   let lowest = values[0];
@@ -90,14 +93,20 @@ export function chartSeries(entries: WeightEntry[], unit: WeightUnit) {
   )) ?? 20 * magnitude;
   const min = Math.floor(lowest / step) * step;
   const max = min + step * 2;
-  const start = Date.parse(sorted[0].date);
-  const duration = Date.parse(sorted[sorted.length - 1].date) - start;
+  // Use whole calendar days so daylight saving time does not shift the points.
+  const today = Date.parse(through);
+  const start = Math.min(Date.parse(sorted[0].date), today - FOUR_WEEKS_MS);
+  const end = Math.max(Date.parse(sorted[sorted.length - 1].date), today);
+  const duration = end - start;
   return {
     min,
     max,
+    startDate: dateKeyFromTimestamp(start),
+    middleDate: dateKeyFromTimestamp(start + duration / 2),
+    endDate: dateKeyFromTimestamp(end),
     points: sorted.map((entry, index) => ({
       date: entry.date,
-      x: duration ? (Date.parse(entry.date) - start) / duration : 0.5,
+      x: (Date.parse(entry.date) - start) / duration,
       y: 1 - (values[index] - min) / (max - min),
     })),
   };

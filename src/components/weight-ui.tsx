@@ -39,9 +39,9 @@ export function WeightInput({ unit, value, form, showUnitInLabel, onChange, onSu
   );
 }
 
-export function WeightUnitPicker({ unit, onChange }: { unit: WeightUnit; onChange: (unit: WeightUnit) => void }) {
+export function WeightUnitPicker({ unit, onChange, compact }: { unit: WeightUnit; onChange: (unit: WeightUnit) => void; compact?: boolean }) {
   return (
-    <View style={styles.units}>
+    <View style={[styles.units, compact && styles.compactUnits]}>
       {(['kg', 'lb'] as const).map((option) => (
         <Pressable
           key={option}
@@ -49,10 +49,10 @@ export function WeightUnitPicker({ unit, onChange }: { unit: WeightUnit; onChang
           accessibilityLabel={option === 'kg' ? 'Kilograms' : 'Pounds'}
           accessibilityState={{ selected: option === unit }}
           onPress={() => onChange(option)}
-          style={styles.unitTarget}
+          style={[styles.unitTarget, compact && styles.compactUnitTarget]}
         >
-          <View style={[styles.unitPill, option === unit && styles.selectedUnit]}>
-            <Text style={[weightStyles.muted, option === unit && styles.selectedUnitText]}>{option}</Text>
+          <View style={[styles.unitPill, compact && styles.compactUnitPill, option === unit && styles.selectedUnit]}>
+            <Text style={[weightStyles.muted, compact && styles.compactUnitText, option === unit && styles.selectedUnitText]}>{option}</Text>
           </View>
         </Pressable>
       ))}
@@ -80,6 +80,7 @@ export const weightStyles = StyleSheet.create({
   content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 20 },
   title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
   heading: { color: colors.text, fontSize: 19, lineHeight: 24, fontWeight: '700' },
+  month: { color: colors.text, fontSize: 18, lineHeight: 23, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   link: { color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '500' },
   linkTarget: { minHeight: 44, justifyContent: 'center' },
@@ -101,8 +102,12 @@ const styles = StyleSheet.create({
   formInput: { minHeight: 46, fontSize: 16, lineHeight: 20 },
   inputUnit: { color: colors.muted, fontSize: 12, lineHeight: 16, fontWeight: '500' },
   units: { flexDirection: 'row', gap: 4 },
+  compactUnits: { marginVertical: -5.5 },
   unitTarget: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  compactUnitTarget: { minWidth: 0 },
   unitPill: { minWidth: 38, minHeight: 34, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.control, paddingHorizontal: 8, paddingVertical: 6 },
+  compactUnitPill: { minWidth: 0, minHeight: 33, paddingHorizontal: 11 },
+  compactUnitText: { fontSize: 13, lineHeight: 17, fontWeight: '500', includeFontPadding: false },
   selectedUnit: { backgroundColor: colors.primary },
   selectedUnitText: { color: colors.onAccent },
   errorBox: { backgroundColor: colors.errorSurface, borderRadius: 12, padding: 14 },

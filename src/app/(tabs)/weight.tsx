@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { WeighInCard } from '@/components/weigh-in-card';
@@ -15,6 +15,7 @@ export default function WeightScreen() {
   const history = useWeightHistory();
   const date = useLocalToday();
   const latest = history.entries.at(-1);
+  const latestWeight = latest && formatWeight(latest.kilograms, history.unit);
   const change = date ? fourWeekChange(lastFourWeeks(history.entries, date), history.unit) : null;
   const recentEntries = history.entries.slice(-2).reverse();
 
@@ -35,18 +36,18 @@ export default function WeightScreen() {
               <View style={[weightStyles.card, styles.summary]}>
                 <View style={styles.row}>
                   <Text style={styles.eyebrow}>LATEST WEIGHT</Text>
-                  <WeightUnitPicker unit={history.unit} onChange={history.setUnit} />
+                  <WeightUnitPicker unit={history.unit} onChange={history.setUnit} compact />
                 </View>
-                <Text style={[weightStyles.value, styles.value]}>
-                  {formatWeight(latest.kilograms, history.unit)}{' '}
+                <View accessible accessibilityLabel={`${latestWeight} ${history.unit}`} style={styles.valueRow}>
+                  <Text style={[weightStyles.value, styles.value]}>{latestWeight}</Text>
                   <Text style={styles.unit}>{history.unit}</Text>
-                </Text>
+                </View>
                 <View style={styles.row}>
                   <Text style={styles.date}>{formatWeightDate(latest.date)}</Text>
                   {change && <Text style={styles.badge}>{change}</Text>}
                 </View>
                 {history.entries.length > 1 ? (
-                  <WeightChart entries={history.entries} unit={history.unit} />
+                  date && <WeightChart entries={history.entries} unit={history.unit} through={date} />
                 ) : <Text style={weightStyles.muted}>Log another weigh-in to see your trend.</Text>}
               </View>
             ) : (
@@ -63,13 +64,18 @@ export default function WeightScreen() {
               <View style={styles.recents}>
                 <View style={styles.row}>
                   <Text accessibilityRole="header" style={weightStyles.heading}>Recent weigh-ins</Text>
-                  <Link href="/weight/history" push style={[weightStyles.link, styles.details]}>View all</Link>
+                  <Link href="/weight/history" push asChild>
+                    <Pressable accessibilityRole="link" style={weightStyles.linkTarget}>
+                      <Text style={weightStyles.link}>View all</Text>
+                    </Pressable>
+                  </Link>
                 </View>
                 {recentEntries.map((entry) => (
                   <WeightHistoryRow
                     key={entry.date}
                     entry={entry}
                     unit={history.unit}
+                    recent
                     onEdit={() => router.push({ pathname: '/weigh-in', params: { date: entry.date } })}
                   />
                 ))}
@@ -89,11 +95,12 @@ const styles = StyleSheet.create({
   summary: { gap: 4, paddingBottom: 14 },
   empty: { gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  eyebrow: { color: colors.onBlue, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
-  value: { fontSize: 40, lineHeight: 49, letterSpacing: -1.7 },
-  unit: { fontWeight: '500', fontSize: 19, letterSpacing: 0, color: colors.onBlue },
+  eyebrow: { color: colors.onBlue, fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 1 },
+  valueRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 6 },
+  value: { color: colors.onAccent, fontSize: 40, lineHeight: 49, letterSpacing: -1.7, includeFontPadding: false },
+  unit: { color: colors.onBlue, fontWeight: '500', fontSize: 19, lineHeight: 24, includeFontPadding: false },
   date: { color: colors.onBlue, fontSize: 12, lineHeight: 15 },
-  badge: { color: colors.onBlue, backgroundColor: colors.badge, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, fontWeight: '500' },
+  badge: { color: colors.onBlue, backgroundColor: colors.badge, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, fontSize: 13, lineHeight: 17, fontWeight: '500', includeFontPadding: false },
   recents: { gap: 6 },
   details: { paddingVertical: 12 },
 });

@@ -54,7 +54,7 @@ export function ImportWeightsButton({ heading }: { heading?: string }) {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        {heading ? <Text accessibilityRole="header" style={weightStyles.heading}>{heading}</Text> : <View />}
+        {heading ? <Text accessibilityRole="header" style={weightStyles.month}>{heading}</Text> : <View />}
         <Pressable
           accessibilityRole="button"
           disabled={!history.ready || importing}
