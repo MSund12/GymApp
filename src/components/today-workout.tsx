@@ -7,7 +7,7 @@ import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { colors } from '@/constants/theme';
 import { routinesScheduledOn, routineWorkoutSummary, type Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
-import { countWorkoutSets, pendingWorkoutRoutines, workoutDurationLabel, workoutTitle, type WorkoutDraft, type WorkoutRecord } from '@/data/workout';
+import { countWorkoutSets, pendingWorkoutRoutines, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutDraft, type WorkoutRecord } from '@/data/workout';
 import { getActiveWorkoutDraft, listWorkoutsOn } from '@/data/workout-storage';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
 import { formatDate } from '@/utils/weight';
@@ -103,7 +103,7 @@ function WorkoutDayContent({ day, onResume, ...startActions }: StartActions & {
         </WorkoutCard>
         {saved.length > 0 && (
           <View style={styles.mixedRows}>
-            {pending.filter(({ id }) => id !== draft.routine?.id).map((routine) => (
+            {pending.filter(({ id }) => id !== workoutRoutineId(draft)).map((routine) => (
               <View key={routine.id} style={[styles.row, styles.compactRow]}>
                 <WorkoutRowDetails name={routine.name} detail={pendingRoutineDetail(routine)} />
               </View>

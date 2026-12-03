@@ -7,7 +7,7 @@ import { workoutExerciseDetails } from '@/components/active-workout-log';
 import { PrimaryAction, PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
-import { countWorkoutSets, workoutDurationLabel, workoutTitle, type WorkoutRecord } from '@/data/workout';
+import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutRecord } from '@/data/workout';
 import { getWorkout } from '@/data/workout-storage';
 import { formatDate } from '@/utils/weight';
 
@@ -33,6 +33,7 @@ function SummaryRow({ name, detail }: { name: string; detail: string }) {
 
 function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
   const { routine } = workout;
+  const routineName = workoutRoutineId(workout) ? routine?.name : undefined;
   const exercises = workout.exercises.map((exercise) => ({
     name: workoutExerciseDetails(exercise).name,
     ...countWorkoutSets(exercise.sets, true),
@@ -69,7 +70,10 @@ function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
       </View>
       <View style={styles.section}>
         {routine && <Text accessibilityRole="header" style={styles.sectionTitle}>Routine</Text>}
-        <SummaryRow name={routine?.name ?? 'No routine'} detail={routine ? 'Routine used' : 'Started as an empty workout'} />
+        <SummaryRow
+          name={routineName ?? 'No routine'}
+          detail={routineName !== undefined ? 'Routine used' : routine ? `Started from ${routine.name}` : 'Started as an empty workout'}
+        />
       </View>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>Exercises</Text>

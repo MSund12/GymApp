@@ -56,6 +56,14 @@ export async function getRoutine(id: Routine['id']): Promise<Routine | null> {
   return row ? readRoutine(row) : null;
 }
 
+export async function deleteRoutine(id: Routine['id']): Promise<void> {
+  const database = await getGymDatabase();
+  await database.withExclusiveTransactionAsync(async (transaction) => {
+    await transaction.runAsync('DELETE FROM routines WHERE id = ?', id);
+    await transaction.runAsync('UPDATE workouts SET routine_id = NULL WHERE routine_id = ?', id);
+  });
+}
+
 export async function listRoutines(): Promise<Routine[]> {
   const database = await getGymDatabase();
   const rows = await database.getAllAsync<RoutineRow>(`

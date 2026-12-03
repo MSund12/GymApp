@@ -1,6 +1,6 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 let databasePromise: Promise<SQLiteDatabase> | undefined;
 
 async function openGymDatabase() {
@@ -9,7 +9,7 @@ async function openGymDatabase() {
     await database.withExclusiveTransactionAsync(async (transaction) => {
       const version = (await transaction.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version;
       if (version === SCHEMA_VERSION) return;
-      if (version !== 0 && version !== 1) {
+      if (version !== 0 && version !== 1 && version !== 2) {
         throw new Error(`Unsupported gym database version ${version ?? 'unknown'}.`);
       }
 
@@ -25,20 +25,30 @@ async function openGymDatabase() {
         `);
       }
 
+      if (version < 2) {
+        await transaction.execAsync(`
+          CREATE TABLE workouts (
+            id TEXT PRIMARY KEY NOT NULL,
+            started_at INTEGER NOT NULL,
+            finished_at INTEGER,
+            local_date TEXT,
+            routine_id TEXT,
+            routine_json TEXT,
+            exercises_json TEXT NOT NULL,
+            CHECK ((finished_at IS NULL) = (local_date IS NULL)),
+            CHECK (finished_at >= started_at),
+            CHECK ((routine_id IS NULL) = (routine_json IS NULL))
+          );
+          CREATE INDEX workouts_finished_at ON workouts(finished_at DESC, id) WHERE finished_at IS NOT NULL;
+        `);
+      }
+
+      // Keep the original routine ID with its snapshot when the current link is cleared.
       await transaction.execAsync(`
-        CREATE TABLE workouts (
-          id TEXT PRIMARY KEY NOT NULL,
-          started_at INTEGER NOT NULL,
-          finished_at INTEGER,
-          local_date TEXT,
-          routine_id TEXT,
-          routine_json TEXT,
-          exercises_json TEXT NOT NULL,
-          CHECK ((finished_at IS NULL) = (local_date IS NULL)),
-          CHECK (finished_at >= started_at),
-          CHECK ((routine_id IS NULL) = (routine_json IS NULL))
-        );
-        CREATE INDEX workouts_finished_at ON workouts(finished_at DESC, id) WHERE finished_at IS NOT NULL;
+        ALTER TABLE workouts RENAME COLUMN routine_id TO routine_snapshot_id;
+        ALTER TABLE workouts ADD COLUMN routine_id TEXT
+          CHECK (routine_id IS NULL OR (routine_snapshot_id IS NOT NULL AND routine_id = routine_snapshot_id));
+        UPDATE workouts SET routine_id = routine_snapshot_id WHERE routine_snapshot_id IN (SELECT id FROM routines);
         PRAGMA user_version = ${SCHEMA_VERSION};
       `);
     });

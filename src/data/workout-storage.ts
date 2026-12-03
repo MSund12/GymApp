@@ -3,7 +3,7 @@ import type { ExerciseSelection } from './exercise-catalog';
 import { getGymDatabase } from './gym-database';
 import { isRoutineExerciseList, type Routine } from './routine';
 import { getRoutine } from './routine-storage';
-import { initialWorkoutExercise, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
+import { initialWorkoutExercise, workoutRoutineId, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
 import { loggedWorkoutExercises } from './workout-validation';
 
 export { WorkoutAlreadyOpenError } from './workout';
@@ -14,6 +14,7 @@ type WorkoutRow = {
   finished_at: number | null;
   local_date: string | null;
   routine_id: string | null;
+  routine_snapshot_id: string | null;
   routine_json: string | null;
   exercises_json: string;
 };
@@ -88,10 +89,11 @@ function readDraft(row: WorkoutRow): WorkoutDraft {
   const draft: WorkoutDraft = {
     id: row.id,
     startedAt: row.started_at,
+    routineId: row.routine_id,
     exercises: readExercises(JSON.parse(row.exercises_json)),
   };
   if (row.routine_json === null) return draft;
-  return { ...draft, routine: readRoutineSnapshot(row.routine_id, JSON.parse(row.routine_json)) };
+  return { ...draft, routine: readRoutineSnapshot(row.routine_snapshot_id, JSON.parse(row.routine_json)) };
 }
 
 function readWorkout(row: WorkoutRow): WorkoutRecord {
@@ -106,10 +108,10 @@ async function writeWorkout(workout: WorkoutDraft, completion?: Completion) {
   const routine = workout.routine && readRoutineSnapshot(workout.routine.id, workout.routine);
   const database = await getGymDatabase();
 
-  // Start time and routine provenance are fixed at insertion. Late draft writes cannot reopen a saved workout.
+  // Updates leave both the saved plan and any cleared routine link intact.
   await database.runAsync(`
-    INSERT INTO workouts (id, started_at, finished_at, local_date, routine_id, routine_json, exercises_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO workouts (id, started_at, finished_at, local_date, routine_snapshot_id, routine_json, routine_id, exercises_json)
+    VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM routines WHERE id = ?), ?)
     ON CONFLICT (id) DO UPDATE SET
       finished_at = excluded.finished_at,
       local_date = excluded.local_date,
@@ -122,17 +124,21 @@ async function writeWorkout(workout: WorkoutDraft, completion?: Completion) {
     completion?.localDate ?? null,
     routine?.id ?? null,
     routine ? JSON.stringify({ name: routine.name, exercises: routine.exercises }) : null,
+    workoutRoutineId(workout),
     JSON.stringify(exercises),
   ]);
 }
 
-async function startWorkout(exercises: readonly WorkoutExercise[], routine?: WorkoutRoutineSnapshot): Promise<WorkoutDraft> {
+function startWorkout(exercises: readonly WorkoutExercise[]): Promise<WorkoutDraft>;
+function startWorkout(exercises: readonly WorkoutExercise[], routine: WorkoutRoutineSnapshot): Promise<WorkoutDraft | null>;
+async function startWorkout(exercises: readonly WorkoutExercise[], routine?: WorkoutRoutineSnapshot): Promise<WorkoutDraft | null> {
   const database = await getGymDatabase();
-  // Check for an open draft in the insert so concurrent starts cannot pass the guard together.
+  // Check the draft slot and the routine in the same write, including after a concurrent deletion.
   const row = await database.getFirstAsync<WorkoutRow>(`
-    INSERT INTO workouts (id, started_at, routine_id, routine_json, exercises_json)
-    SELECT lower(hex(randomblob(16))), ?, ?, ?, ?
+    INSERT INTO workouts (id, started_at, routine_snapshot_id, routine_json, routine_id, exercises_json)
+    SELECT lower(hex(randomblob(16))), ?1, ?2, ?3, ?2, ?4
     WHERE NOT EXISTS (SELECT 1 FROM workouts WHERE finished_at IS NULL)
+      AND (?2 IS NULL OR EXISTS (SELECT 1 FROM routines WHERE id = ?2))
     RETURNING *
   `, Date.now(), routine?.id ?? null,
   routine ? JSON.stringify({ name: routine.name, exercises: routine.exercises }) : null,
@@ -141,6 +147,7 @@ async function startWorkout(exercises: readonly WorkoutExercise[], routine?: Wor
 
   const existing = await getActiveWorkoutDraft();
   if (existing) throw new WorkoutAlreadyOpenError(existing);
+  if (routine && !await getRoutine(routine.id)) return null;
   throw new Error('Could not start the workout.');
 }
 

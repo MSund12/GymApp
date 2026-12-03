@@ -25,18 +25,24 @@ type Props = {
   onUndo: () => void;
   onToggleWeekday: (day: RoutineWeekday) => void;
   onSave: () => void;
+  onDelete?: () => void;
   onBack: () => void;
 };
 
 export function RoutineEditor({
   title, name, exercises, weekdays, otherRoutines, lastRemoved, busy, saveFailed,
-  onChangeName, onAddExercise, onAdjustWorkingSets, onRemoveExercises, onUndo, onToggleWeekday, onSave, onBack,
+  onChangeName, onAddExercise, onAdjustWorkingSets, onRemoveExercises, onUndo, onToggleWeekday, onSave, onDelete, onBack,
 }: Props) {
   const hasExercises = exercises.length > 0;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <ScreenHeader title="Routines" onBack={onBack} disabled={busy} />
+      <ScreenHeader
+        title="Routines"
+        onBack={onBack}
+        disabled={busy}
+        trailingAction={onDelete ? { label: 'Delete', accessibilityLabel: 'Delete routine', onPress: onDelete, disabled: busy } : undefined}
+      />
       <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>

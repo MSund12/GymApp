@@ -8,7 +8,7 @@ import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { colors } from '@/constants/theme';
 import type { Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
-import { workoutDurationLabel, workoutTitle, type WorkoutRecord } from '@/data/workout';
+import { workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutRecord } from '@/data/workout';
 import { listWorkouts } from '@/data/workout-storage';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
 import { formatDate } from '@/utils/weight';
@@ -47,7 +47,7 @@ function RoutineFilters({ routines, selected }: { routines: Routine[]; selected:
 function SessionRow({ workout }: { workout: WorkoutRecord }) {
   const title = workoutTitle(workout);
   const date = formatDate(workout.localDate, { weekday: 'short', month: 'short', day: 'numeric' });
-  const details = `${date} · ${workoutDurationLabel(workout)}${workout.routine ? '' : ' · No routine'}`;
+  const details = `${date} · ${workoutDurationLabel(workout)}${workoutRoutineId(workout) ? '' : ' · No routine'}`;
 
   return (
     <Link href={{ pathname: '/workout-summary', params: { workoutId: workout.id } }} push asChild>
@@ -92,7 +92,7 @@ export default function WorkoutHistoryScreen() {
   const noRoutine = filter === 'no-routine';
   const selectedFilter = selectedRoutine || noRoutine ? filter : 'all';
   const workouts = selectedRoutine || noRoutine
-    ? savedWorkouts.filter(({ routine }) => noRoutine ? !routine : routine?.id === selectedRoutine?.id)
+    ? savedWorkouts.filter((workout) => workoutRoutineId(workout) === (selectedRoutine?.id ?? null))
     : savedWorkouts;
 
   return (

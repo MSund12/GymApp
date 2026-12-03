@@ -30,6 +30,7 @@ export function initialWorkoutExercise(selection: ExerciseSelection): WorkoutExe
 export type WorkoutDraft = {
   readonly id: string;
   readonly startedAt: number; // Unix time in milliseconds.
+  readonly routineId?: Routine['id'] | null; // Null clears the link while retaining the snapshot.
   readonly routine?: WorkoutRoutineSnapshot;
   readonly exercises: readonly WorkoutExercise[];
 };
@@ -53,8 +54,12 @@ export function workoutTitle(workout: WorkoutDraft) {
   return workout.routine?.name || 'Quick workout';
 }
 
+export function workoutRoutineId({ routineId, routine }: WorkoutDraft): Routine['id'] | null {
+  return routineId === undefined ? routine?.id ?? null : routineId;
+}
+
 export function pendingWorkoutRoutines(routines: readonly Routine[], savedWorkouts: readonly WorkoutRecord[]) {
-  const completed = new Set(savedWorkouts.flatMap(({ routine }) => routine ? [routine.id] : []));
+  const completed = new Set(savedWorkouts.map(workoutRoutineId));
   return routines.filter(({ id }) => !completed.has(id));
 }
 
