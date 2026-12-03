@@ -1,6 +1,6 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryAction } from '@/components/primary-action';
@@ -8,6 +8,7 @@ import { WorkoutCalendar } from '@/components/workout-calendar';
 import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { WorkoutSessionRow } from '@/components/workout-session-row';
 import { colors } from '@/constants/theme';
+import { getDayNote } from '@/data/day-note-storage';
 import type { Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
 import { workoutRoutineId, type WorkoutRecord } from '@/data/workout';
@@ -52,11 +53,28 @@ function RoutineFilters({ routines, selected }: { routines: Routine[]; selected:
   );
 }
 
+function useCalendarNote(date?: string) {
+  const [note, setNote] = useState<{ date: string; body: string | null }>();
+
+  useFocusEffect(useCallback(() => {
+    if (!date) return;
+    let active = true;
+    void getDayNote(date).then((body) => {
+      if (active) setNote({ date, body });
+    }, () => { if (active) setNote(undefined); });
+    return () => { active = false; };
+  }, [date]));
+
+  return note?.date === date ? note?.body : undefined;
+}
+
 export default function WorkoutHistoryScreen() {
   const { filter = 'all', view, date } = useLocalSearchParams<{ filter?: string; view?: string; date?: string }>();
   const today = useLocalToday();
   const isCalendar = view === 'calendar';
   const calendarDate = typeof date === 'string' && isValidDate(date) ? date : today;
+  const showNotes = isCalendar && Platform.OS !== 'web';
+  const note = useCalendarNote(showNotes ? calendarDate : undefined);
   const [state, setState] = useState<HistoryState>({ status: 'loading' });
   const latestRequest = useRef(0);
   const { starting, startError, chooseFirstExercise, resumePrompt, openWorkout, closeResumePrompt } = useWorkoutStart();
@@ -124,12 +142,22 @@ export default function WorkoutHistoryScreen() {
                   workoutDates={new Set(savedWorkouts.map(({ localDate }) => localDate))}
                   onSelect={(selected) => router.setParams({ date: selected })}
                 />
-                <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.month}>
-                  {formatWeightDate(calendarDate)}
-                </Text>
+                <View style={showNotes && styles.dateHeading}>
+                  <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.month, showNotes && styles.selectedDate]}>
+                    {formatWeightDate(calendarDate)}
+                  </Text>
+                  {showNotes && (
+                    <Link href={{ pathname: '/day-note', params: { date: calendarDate } }} push asChild>
+                      <Pressable accessibilityRole="link" style={styles.noteAction}>
+                        <Text style={styles.noteLink}>{note ? 'Edit note' : '+ Add note'}</Text>
+                      </Pressable>
+                    </Link>
+                  )}
+                </View>
                 {workouts.length === 0 && (
                   <View style={styles.restDay}>
                     <Text style={styles.restDayTitle}>No workout logged</Text>
+                    {showNotes && note === null && <Text style={styles.restDayDetail}>You can still save a note for this day.</Text>}
                   </View>
                 )}
               </View>
@@ -182,6 +210,12 @@ export default function WorkoutHistoryScreen() {
             </View>
           )
         }
+        ListFooterComponent={showNotes && state.status === 'ready' && note ? (
+          <View style={styles.notePreview}>
+            <Text accessibilityRole="header" style={styles.noteTitle}>Day note</Text>
+            <Text style={styles.noteText} numberOfLines={4}>{note}</Text>
+          </View>
+        ) : null}
       />
       <WorkoutResumeDialog draft={resumePrompt} onResume={openWorkout} onClose={closeResumePrompt} />
     </SafeAreaView>
@@ -211,11 +245,22 @@ const styles = StyleSheet.create({
   month: { color: colors.text, fontSize: 19, lineHeight: 24, fontWeight: '700' },
   nextRow: { marginTop: 8 },
   calendarSection: { gap: 8 },
+  dateHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  selectedDate: { flexShrink: 1, fontSize: 18, lineHeight: 23 },
+  noteAction: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
+  noteLink: { color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '500' },
+  notePreview: {
+    marginTop: 8, gap: 4, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20,
+    borderColor: colors.border, borderWidth: 1, backgroundColor: colors.surface,
+  },
+  noteTitle: { color: colors.accent, fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
+  noteText: { color: colors.text, fontSize: 13, lineHeight: 17 },
   restDay: {
-    paddingHorizontal: 16, paddingVertical: 15, borderRadius: 20,
+    paddingHorizontal: 16, paddingVertical: 15, borderRadius: 20, gap: 10,
     borderColor: colors.border, borderWidth: 1, backgroundColor: colors.surface,
   },
   restDayTitle: { color: colors.text, fontSize: 15, lineHeight: 19, fontWeight: '500' },
+  restDayDetail: { color: colors.muted, fontSize: 14, lineHeight: 18 },
   pressed: { opacity: 0.75 },
   card: { marginTop: 20, gap: 12, padding: 16, paddingTop: 15, borderRadius: 20, backgroundColor: colors.surface },
   cardHeading: { gap: 4 },

@@ -1,6 +1,6 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 let databasePromise: Promise<SQLiteDatabase> | undefined;
 
 async function openGymDatabase() {
@@ -9,7 +9,7 @@ async function openGymDatabase() {
     await database.withExclusiveTransactionAsync(async (transaction) => {
       const version = (await transaction.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version;
       if (version === SCHEMA_VERSION) return;
-      if (version !== 0 && version !== 1 && version !== 2 && version !== 3) {
+      if (version === undefined || !Number.isInteger(version) || version < 0 || version > SCHEMA_VERSION) {
         throw new Error(`Unsupported gym database version ${version ?? 'unknown'}.`);
       }
 
@@ -52,8 +52,14 @@ async function openGymDatabase() {
           UPDATE workouts SET routine_id = routine_snapshot_id WHERE routine_snapshot_id IN (SELECT id FROM routines);
         `);
       }
+      if (version < 4) {
+        await transaction.execAsync('ALTER TABLE workouts ADD COLUMN rest_timer_json TEXT;');
+      }
       await transaction.execAsync(`
-        ALTER TABLE workouts ADD COLUMN rest_timer_json TEXT;
+        CREATE TABLE day_notes (
+          local_date TEXT PRIMARY KEY NOT NULL,
+          body TEXT NOT NULL
+        );
         PRAGMA user_version = ${SCHEMA_VERSION};
       `);
     });

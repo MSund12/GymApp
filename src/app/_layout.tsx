@@ -43,6 +43,7 @@ export default function RootLayout() {
             <Stack.Screen name="choose-lift" options={{ headerShown: false }} />
             <Stack.Screen name="lift-progress" options={{ headerShown: false }} />
             <Stack.Screen name="rest-timer" options={{ headerShown: false }} />
+            <Stack.Screen name="day-note" options={{ headerShown: false }} />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>
