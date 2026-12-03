@@ -1,6 +1,6 @@
 # Gym App implementation plan
 
-Home and Weight are mostly in place, including the shared weigh-in card and saved weight history. Start new work at step 7 and use the existing exercise catalog. Build **Workouts**, then **History**, then **Progress**.
+Steps 1–33 are complete. Start at step 34 with the updated Android weigh-in flows. Add saved-workout deletion before building **Progress**.
 
 Target iOS and Android. Store app data on-device with native SQLite.
 
@@ -54,23 +54,30 @@ Follow the numbered steps in order. Each screen has a build step, and its data p
 32. Connect saved workouts on **Home** to the shared **Workout summary** by ID. Verify that the same newly finished workout is immediately available from Home, Sessions, and Calendar.
 33. Show the routine name, saved routine plan, and sets actually logged in **Workout summary**. Verify that editing the source routine preserves the original plan. If the routine is deleted, show **No routine** as the current classification and keep the original plan available as historical context.
 
-## 6. Build Progress
+## 6. Update weigh-ins and saved workouts
 
-34. **Build the Progress tab screen.** Show guidance when there are no lift logs. Verify that the tab opens with an empty history.
-35. **Build the Choose a lift screen.** Connect it to **Progress**. Select a lift and verify that the selection is shown when returning to Progress.
-36. Add the top working-set chart to **Progress** using actual logs. Show guidance for a lift with one matching session. Compare sessions by exercise ID, variant, and load mode. Link exercises in **Workout summary** and the weight progression shortcut in **Exercise details** to the matching progress view. Link chart points back to the exact workout. Verify that returning to History restores the prior filter.
+34. **Simplify Recent weigh-ins.** Remove the repeated “Weigh-in” subtitle from each logged row. Verify that the date and saved weight remain readable and the row still opens the entry for editing. [Figma Recent weigh-ins](https://www.figma.com/design/uHHCm8SXp7VKCsy5htFwvP/Gym-App-Design?node-id=39-1784)
+35. **Edit saved weigh-ins on Weight.** Tap **Edit** in **Weight history** to return to **Weight** with the inline **Log your weight** card prefilled for the selected local date and saved weight. Tapping a recent row prefills the same card. Enable **Save weight** when the value changes. Verify on Android that saving updates the selected day and that reopening it shows the new weight. [Figma Weight history prototype](https://www.figma.com/design/uHHCm8SXp7VKCsy5htFwvP/Gym-App-Design?node-id=3-9173)
+36. **Delete saved weigh-ins from Weight history.** Place **Delete** beside **Edit** on each row. Show the selected date and weight in the confirmation. **Cancel** returns to the list with the entry intact. Confirming removes the selected entry from SQLite and returns to the updated list. Verify on Android that the change survives a restart, that **Recent weigh-ins** and the chart reflect the deletion, and that deleting the last entry shows the empty state. [Figma confirmation](https://www.figma.com/design/uHHCm8SXp7VKCsy5htFwvP/Gym-App-Design?node-id=219-3710)
+37. **Delete saved workouts from Workout summary.** Add **Delete** to the header. Show the workout name and date in the confirmation and explain that deletion also removes its logged sets. On confirmation, delete the saved workout and its logged sets by workout ID in one SQLite transaction. Preserve the source routine, day note, other sessions, and any active draft. Return to the originating **History → Sessions** filter or **History → Calendar** date. Open **History → Sessions** when there’s no originating History view. **Cancel** or a failed delete leaves the workout available. Verify on Android that deleting one of two workouts on the same date keeps the other, that deleting the last workout on a date clears its calendar marker, and that the deletion survives a restart. [Figma History prototype](https://www.figma.com/design/uHHCm8SXp7VKCsy5htFwvP/Gym-App-Design?node-id=95-2947) · [Figma confirmation](https://www.figma.com/design/uHHCm8SXp7VKCsy5htFwvP/Gym-App-Design?node-id=234-3732)
 
-## 7. Build the remaining Figma screens
+## 7. Build Progress
 
-37. **Build the Rest timer screen.** Connect it to the workout log. Support presets, custom durations, countdown, pause and resume, 15-second adjustments, and skipping rest. Show elapsed workout time in the log. Verify that backgrounding and resuming the app preserves the countdown and draft.
-38. **Build the Day note screen.** Open it from **History → Calendar** and save one note per local date in SQLite. Verify editing a note on both a training day and a rest day.
-39. **Build Progress → Muscles.** Show weighted working sets for the selected period in the front and back muscle diagrams and group totals. Use contributions of 1 for each primary muscle, 0.5 for the second primary muscle, and 0.25 for each secondary muscle. Verify the totals from logged working sets and their variants.
-40. **Build Progress → Skills matrix.** Show benchmark lifts by muscle group with the best working-set load and four-week change. Preserve compatible exercise variants and load modes in comparisons. Verify that each benchmark agrees with **Progress → Lifts**.
+38. **Build the Progress tab screen.** Show guidance when there are no lift logs. Verify that the tab opens with an empty history.
+39. **Build the Choose a lift screen.** Connect it to **Progress**. Select a lift and verify that the selection is shown when returning to Progress.
+40. Add the top working-set chart to **Progress** using actual logs. Show guidance for a lift with one matching session. Compare sessions by exercise ID, variant, and load mode. Link exercises in **Workout summary** and the weight progression shortcut in **Exercise details** to the matching progress view. Link chart points back to the exact workout. Verify that returning to History restores the prior filter.
 
-## 8. Verify before shipping
+## 8. Build the remaining Figma screens
 
-41. Test an upgrade with existing weigh-ins, saved workouts, and an open draft on iOS and Android.
-42. Walk through the first-use flow end to end. Log and update a weigh-in, create and schedule a routine, start it from Home, log a set, finish, and find that exact workout in History.
-43. Check overlapping routines, an unrelated workout with a routine still pending, app restart during a draft, and a save failure.
-44. Check the five-tab layout, long exercise names, larger text, screen readers, and the keyboard on small iOS and Android screens.
-45. Run `npx expo lint` and `npx tsc --noEmit` after each slice. Use the project’s SDK 57 docs for navigation and storage changes. [Expo Router tabs](https://docs.expo.dev/router/advanced/tabs/) · [Expo SQLite](https://docs.expo.dev/versions/v57.0.0/sdk/sqlite/)
+41. **Build the Rest timer screen.** Connect it to the workout log. Support presets, custom durations, countdown, pause and resume, 15-second adjustments, and skipping rest. Show elapsed workout time in the log. Verify that backgrounding and resuming the app preserves the countdown and draft.
+42. **Build the Day note screen.** Open it from **History → Calendar** and save one note per local date in SQLite. Verify editing a note on both a training day and a rest day.
+43. **Build Progress → Muscles.** Show weighted working sets for the selected period in the front and back muscle diagrams and group totals. Use contributions of 1 for each primary muscle, 0.5 for the second primary muscle, and 0.25 for each secondary muscle. Verify the totals from logged working sets and their variants.
+44. **Build Progress → Skills matrix.** Show benchmark lifts by muscle group with the best working-set load and four-week change. Preserve compatible exercise variants and load modes in comparisons. Verify that each benchmark agrees with **Progress → Lifts**.
+
+## 9. Verify before shipping
+
+45. Test an upgrade with existing weigh-ins, saved workouts, and an open draft on iOS and Android.
+46. Walk through the first-use flow end to end. Log and update a weigh-in, create and schedule a routine, start it from Home, log a set, finish, and find that exact workout in History.
+47. Check overlapping routines, an unrelated workout with a routine still pending, app restart during a draft, and a save failure.
+48. Check the five-tab layout, long exercise names, larger text, screen readers, and the keyboard on small iOS and Android screens.
+49. Run `npx expo lint` and `npx tsc --noEmit` after each slice. Use the project’s SDK 57 docs for navigation and storage changes. [Expo Router tabs](https://docs.expo.dev/router/advanced/tabs/) · [Expo SQLite](https://docs.expo.dev/versions/v57.0.0/sdk/sqlite/)
