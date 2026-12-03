@@ -54,7 +54,7 @@ export default function HomeScreen() {
             </View>
           ) : (!history.error && <Text style={weightStyles.muted}>Loading your weigh-ins…</Text>)}
         </View>
-        {history.ready && date && <WeighInCard history={history} today={date} />}
+        {history.ready && date && <WeighInCard history={history} defaultDate={date} />}
       </ScrollView>
     </SafeAreaView>
   );

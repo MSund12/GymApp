@@ -47,7 +47,7 @@ export default function WeightHistoryScreen() {
             <WeightHistoryRow
               entry={item}
               unit={history.unit}
-              onEdit={() => router.push({ pathname: '/weigh-in', params: { date: item.date } })}
+              onEdit={() => router.dismissTo({ pathname: '/weight', params: { editDate: item.date, editRequest: String(Date.now()) } })}
             />
           </View>
         )}

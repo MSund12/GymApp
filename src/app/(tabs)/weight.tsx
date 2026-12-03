@@ -1,5 +1,6 @@
-import { Link, router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { WeighInCard } from '@/components/weigh-in-card';
@@ -12,16 +13,30 @@ import { useWeightHistory } from '@/hooks/use-weight-history';
 import { formatWeight, formatWeightDate, fourWeekChange, lastFourWeeks } from '@/utils/weight';
 
 export default function WeightScreen() {
+  const { editDate: requestedDate, editRequest } = useLocalSearchParams<{ editDate?: string; editRequest?: string }>();
   const history = useWeightHistory();
   const date = useLocalToday();
+  const scrollRef = useRef<ScrollView>(null);
+  const scrolledEdit = useRef<string>(undefined);
+  const editDate = date && typeof requestedDate === 'string' && requestedDate <= date &&
+    history.entries.some((entry) => entry.date === requestedDate) ? requestedDate : undefined;
+  const editKey = editDate ? `${editDate}:${editRequest ?? ''}` : undefined;
   const latest = history.entries.at(-1);
   const latestWeight = latest && formatWeight(latest.kilograms, history.unit);
   const change = date ? fourWeekChange(lastFourWeeks(history.entries, date), history.unit) : null;
   const recentEntries = history.entries.slice(-2).reverse();
 
+  function revealEditCard({ nativeEvent: { layout: { y } } }: LayoutChangeEvent) {
+    const scrollView = scrollRef.current;
+    if (!scrollView || !editKey || scrolledEdit.current === editKey) return;
+    scrolledEdit.current = editKey;
+    scrollView.scrollTo({ y: Math.max(0, y - weightStyles.content.paddingTop), animated: true });
+  }
+
   return (
     <SafeAreaView style={weightStyles.screen} edges={['top', 'left', 'right']}>
       <ScrollView
+        ref={scrollRef}
         style={weightStyles.screen}
         contentContainerStyle={[weightStyles.content, styles.content]}
         automaticallyAdjustKeyboardInsets
@@ -59,7 +74,11 @@ export default function WeightScreen() {
                 <Text style={weightStyles.muted}>Log your first weight to start tracking your trend.</Text>
               </View>
             )}
-            {date && <WeighInCard history={history} today={date} />}
+            {date && (
+              <View key={editKey} onLayout={editKey ? revealEditCard : undefined}>
+                <WeighInCard history={history} defaultDate={editDate ?? date} />
+              </View>
+            )}
             {latest ? (
               <View style={styles.recents}>
                 <View style={styles.row}>
@@ -76,7 +95,7 @@ export default function WeightScreen() {
                     entry={entry}
                     unit={history.unit}
                     recent
-                    onEdit={() => router.push({ pathname: '/weigh-in', params: { date: entry.date } })}
+                    onEdit={() => router.setParams({ editDate: entry.date, editRequest: String(Date.now()) })}
                   />
                 ))}
               </View>

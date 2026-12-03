@@ -7,10 +7,10 @@ import { colors } from '@/constants/theme';
 import { type useWeightHistory } from '@/hooks/use-weight-history';
 import { useWeighInForm } from '@/hooks/use-weigh-in-form';
 
-type Props = { history: ReturnType<typeof useWeightHistory>; today: string };
+type Props = { history: ReturnType<typeof useWeightHistory>; defaultDate: string };
 
-export function WeighInCard({ history, today }: Props) {
-  const form = useWeighInForm(history, today, true);
+export function WeighInCard({ history, defaultDate }: Props) {
+  const form = useWeighInForm(history, defaultDate, true);
   const [savedDate, setSavedDate] = useState<string>();
 
   function save() {
