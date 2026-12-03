@@ -276,3 +276,11 @@ export async function listWorkouts(): Promise<WorkoutRecord[]> {
   );
   return rows.map(readWorkout);
 }
+
+export async function getLatestWorkout(): Promise<WorkoutRecord | null> {
+  const database = await getGymDatabase();
+  const row = await database.getFirstAsync<WorkoutRow>(
+    'SELECT * FROM workouts WHERE finished_at IS NOT NULL ORDER BY finished_at DESC, id LIMIT 1',
+  );
+  return row ? readWorkout(row) : null;
+}

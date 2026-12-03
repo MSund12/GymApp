@@ -5,11 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryAction } from '@/components/primary-action';
 import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
+import { WorkoutSessionRow } from '@/components/workout-session-row';
 import { colors } from '@/constants/theme';
 import { routineWeekdayLabels, routineWorkoutSummary, type Routine } from '@/data/routine';
 import { listRoutines } from '@/data/routine-storage';
-import { workoutTitle, type WorkoutDraft } from '@/data/workout';
-import { getActiveWorkoutDraft } from '@/data/workout-storage';
+import { workoutTitle, type WorkoutDraft, type WorkoutRecord } from '@/data/workout';
+import { getActiveWorkoutDraft, getLatestWorkout } from '@/data/workout-storage';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
 
 type RoutinesState =
@@ -58,6 +59,7 @@ export default function WorkoutsScreen() {
   const [state, setState] = useState<RoutinesState>({ status: 'loading' });
   const latestRequest = useRef(0);
   const [activeWorkout, setActiveWorkout] = useState<WorkoutDraft | null>(null);
+  const [latestWorkout, setLatestWorkout] = useState<WorkoutRecord | null>(null);
   const hasRoutines = state.status === 'ready' && state.routines.length > 0;
 
   const loadRoutines = useCallback(async () => {
@@ -82,6 +84,9 @@ export default function WorkoutsScreen() {
     let focused = true;
     void getActiveWorkoutDraft().then((draft) => {
       if (focused) setActiveWorkout(draft);
+    }, () => {});
+    void getLatestWorkout().then((workout) => {
+      if (focused) setLatestWorkout(workout);
     }, () => {});
     return () => {
       focused = false;
@@ -164,6 +169,26 @@ export default function WorkoutsScreen() {
             </Link>
           </View>
         )}
+        ListFooterComponent={latestWorkout && (
+          <View style={styles.latestSection}>
+            <View style={styles.sectionHeading}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>Latest session</Text>
+              <Link
+                href={{ pathname: '/workout-history', params: { view: 'calendar', date: latestWorkout.localDate } }}
+                asChild
+              >
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel="Open calendar for latest session"
+                  style={({ pressed }) => [styles.createLink, pressed && styles.pressed]}
+                >
+                  <Text style={styles.createLinkText}>Calendar</Text>
+                </Pressable>
+              </Link>
+            </View>
+            <WorkoutSessionRow workout={latestWorkout} variant="latest" />
+          </View>
+        )}
       />
       <WorkoutResumeDialog draft={resumePrompt} onResume={openWorkout} onClose={closeResumePrompt} />
     </SafeAreaView>
@@ -188,6 +213,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8, borderRadius: 12, backgroundColor: colors.control,
   },
   sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  latestSection: { marginTop: 12, gap: 8 },
   createButton: {
     minHeight: 48, marginTop: 8, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.control,

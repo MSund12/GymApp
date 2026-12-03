@@ -4,6 +4,7 @@ import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { weightStyles } from '@/components/weight-ui';
 import { colors } from '@/constants/theme';
+import { calendarWeeks, startOfMonth } from '@/utils/calendar';
 import { formatDate, formatWeightDate, localDateKey, today } from '@/utils/weight';
 
 const weekdays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -13,18 +14,10 @@ const nextIcon = require('../../assets/calendar/next-month.svg');
 
 type Props = { value: string; onChange: (date: string) => void };
 
-function startOfMonth(date: string) {
-  return new Date(`${date.slice(0, 7)}-01T12:00:00`);
-}
-
 export function DatePicker({ value, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => startOfMonth(value));
   const todayKey = today();
-  const firstWeekday = month.getDay();
-  const lastDay = new Date(month);
-  lastDay.setMonth(month.getMonth() + 1, 0);
-  const weekCount = Math.ceil((firstWeekday + lastDay.getDate()) / 7);
   const previousDisabled = localDateKey(month) === '0000-01-01';
   const nextDisabled = localDateKey(month).slice(0, 7) >= todayKey.slice(0, 7);
 
@@ -87,13 +80,9 @@ export function DatePicker({ value, onChange }: Props) {
           <View testID="calendar-weekdays" style={styles.weekRow}>
             {weekdays.map((day) => <View key={day} style={styles.weekdayCell}><Text style={styles.weekday}>{day}</Text></View>)}
           </View>
-          {Array.from({ length: weekCount }, (_, week) => (
+          {calendarWeeks(month).map((days, week) => (
             <View key={week} testID={`calendar-week-${week}`} style={styles.weekRow}>
-              {Array.from({ length: 7 }, (_, column) => {
-                const day = new Date(month);
-                day.setDate(week * 7 + column - firstWeekday + 1);
-                const key = localDateKey(day);
-                const inMonth = day.getMonth() === month.getMonth();
+              {days.map(({ key, day, inMonth }, column) => {
                 const disabled = !inMonth || key > todayKey;
                 const selected = inMonth && key === value;
 
@@ -115,7 +104,7 @@ export function DatePicker({ value, onChange }: Props) {
                       styles.day, selected && styles.selectedDay, (disabled || pressed) && styles.dimmed,
                     ]}
                   >
-                    <Text style={[styles.dayText, selected && styles.selectedText]}>{day.getDate()}</Text>
+                    <Text style={[styles.dayText, selected && styles.selectedText]}>{day}</Text>
                   </Pressable>
                 );
               })}

@@ -15,3 +15,4 @@ export const finishWorkoutDraft: typeof import('./workout-storage').finishWorkou
 export const getWorkout: typeof import('./workout-storage').getWorkout = mobileOnly;
 export const listWorkoutsOn: typeof import('./workout-storage').listWorkoutsOn = mobileOnly;
 export const listWorkouts: typeof import('./workout-storage').listWorkouts = mobileOnly;
+export const getLatestWorkout: typeof import('./workout-storage').getLatestWorkout = mobileOnly;
