@@ -9,6 +9,7 @@ export default function TabLayout() {
       <Tabs.Screen name="weight" options={{ title: 'Weight' }} />
       <Tabs.Screen name="workouts" options={{ title: 'Workouts' }} />
       <Tabs.Screen name="workout-history" options={{ title: 'History' }} />
+      <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
     </Tabs>
   );
 }

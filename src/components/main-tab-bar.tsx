@@ -6,11 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
 
-const icons: Record<string, { source: number; width: number; height: number }> = {
+const icons: Record<string, { source: number; width: number; height: number; slotHeight?: number }> = {
   index: { source: require('../../assets/home-tab.svg'), width: 15.075, height: 16.575 },
   weight: { source: require('../../assets/weighing-scale.png'), width: 16, height: 16 },
   workouts: { source: require('../../assets/workouts-tab.png'), width: 17, height: 16 },
   'workout-history': { source: require('../../assets/calendar/calendar.svg'), width: 15.5, height: 17 },
+  progress: { source: require('../../assets/progress-tab.svg'), width: 10.6875, height: 13.6875, slotHeight: 18 },
 };
 
 export function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -49,7 +50,13 @@ export function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps
             onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           >
             <View style={[styles.pill, selected && styles.current]}>
-              {icon && <Image source={icon.source} style={{ width: icon.width, height: icon.height }} tintColor={colors.icon} />}
+              {icon && (
+                <Image source={icon.source} style={{
+                  width: icon.width,
+                  height: icon.height,
+                  marginVertical: ((icon.slotHeight ?? icon.height) - icon.height) / 2,
+                }} tintColor={colors.icon} />
+              )}
               <Text style={[styles.label, selected && styles.currentLabel]}>{label}</Text>
             </View>
           </Pressable>

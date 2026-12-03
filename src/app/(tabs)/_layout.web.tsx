@@ -37,6 +37,7 @@ export default function WebTabLayout() {
       <Tabs.Protected guard={false}>
         <Tabs.Screen name="workouts" />
         <Tabs.Screen name="workout-history" />
+        <Tabs.Screen name="progress" />
       </Tabs.Protected>
     </Tabs>
   );
