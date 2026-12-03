@@ -1,6 +1,6 @@
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { workoutExerciseDetails } from '@/components/active-workout-log';
@@ -8,6 +8,7 @@ import { ActionDialog } from '@/components/action-dialog';
 import { PrimaryAction, PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
+import { exerciseProgressSetup } from '@/data/lift-progress';
 import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from '@/data/workout';
 import { deleteWorkout, getWorkout } from '@/data/workout-storage';
 import { workoutLoadModes } from '@/data/workout-validation';
@@ -68,8 +69,19 @@ function LoggedExercise({ exercise, working, warmup }: { exercise: WorkoutExerci
 
   return (
     <View style={styles.row}>
-      <Text accessibilityRole="header" style={styles.rowName}>{name}</Text>
-      <Text style={styles.rowDetail}>{totals}</Text>
+      <View style={styles.actionRow}>
+        <View style={styles.loggedExerciseCopy}>
+          <Text accessibilityRole="header" style={styles.rowName}>{name}</Text>
+          <Text style={styles.rowDetail}>{totals}</Text>
+        </View>
+        {Platform.OS !== 'web' && (
+          <Link href={{ pathname: '/lift-progress', params: { exerciseId: exercise.exerciseId, ...exerciseProgressSetup(exercise) } }} push asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel={`View progress for ${name}`} style={styles.progressTarget}>
+              <Text style={styles.link}>Progress</Text>
+            </Pressable>
+          </Link>
+        )}
+      </View>
       {exercise.sets.map((set, index) => {
         const number = ++setNumbers[set.kind];
         const variantId = set.variantId ?? exercise.variantId;
@@ -310,7 +322,9 @@ const styles = StyleSheet.create({
   planDescription: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   row: { minHeight: 54, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 3 },
   rowCopy: { gap: 3, flexShrink: 1 },
+  loggedExerciseCopy: { flex: 1, gap: 3 },
   actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  progressTarget: { minHeight: 44, justifyContent: 'center' },
   rowName: { color: colors.text, fontSize: 15, lineHeight: 19, fontWeight: '500' },
   rowDetail: { color: colors.muted, fontSize: 12, lineHeight: 15 },
   link: { color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '500' },

@@ -41,6 +41,7 @@ export default function RootLayout() {
           <Stack.Screen name="weight/history" options={{ headerShown: false }} />
           <Stack.Protected guard={Platform.OS !== 'web'}>
             <Stack.Screen name="choose-lift" options={{ headerShown: false }} />
+            <Stack.Screen name="lift-progress" options={{ headerShown: false }} />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

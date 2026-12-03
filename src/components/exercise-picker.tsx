@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LiftProgressShortcut } from '@/components/lift-progress-shortcut';
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
@@ -226,6 +227,7 @@ function VariationPicker({ exercise, variants, added, busy, onSelect }: {
             </View>
           ))}
         </View>
+        <LiftProgressShortcut selection={selection} disabled={busy} />
       </ScrollView>
       <PrimaryActionFooter
         label={alreadyAdded ? 'Already added' : `Add ${variant.label}`}

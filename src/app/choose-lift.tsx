@@ -17,7 +17,8 @@ function normalizeSearch(value: string) {
 }
 
 export default function ChooseLiftScreen() {
-  const { exerciseId } = useLocalSearchParams<{ exerciseId?: string }>();
+  const { exerciseId, origin } = useLocalSearchParams<{ exerciseId?: string; origin?: string }>();
+  const destination = origin === 'detail' ? '/lift-progress' : '/progress';
   const [query, setQuery] = useState('');
   const { state, retry } = useLiftHistory();
   const lifts = useMemo(() => {
@@ -34,7 +35,7 @@ export default function ChooseLiftScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Lift progress" onBack={() => {
         if (router.canGoBack()) router.back();
-        else router.replace('/progress');
+        else router.replace({ pathname: destination, params: { exerciseId } });
       }} />
       <FlatList
         data={results}
@@ -87,7 +88,7 @@ export default function ChooseLiftScreen() {
             accessibilityState={{ selected: item.exerciseId === exerciseId }}
             onPress={() => {
               Keyboard.dismiss();
-              router.dismissTo({ pathname: '/progress', params: { exerciseId: item.exerciseId } });
+              router.dismissTo({ pathname: destination, params: { exerciseId: item.exerciseId } });
             }}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >

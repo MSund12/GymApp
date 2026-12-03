@@ -3,11 +3,13 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { WorkoutSaveError, workoutExerciseDetails } from '@/components/active-workout-log';
+import { LiftProgressShortcut } from '@/components/lift-progress-shortcut';
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { ActionDialog } from '@/components/action-dialog';
 import { colors } from '@/constants/theme';
 import { exerciseLoadModeLabels, type ExerciseVariant } from '@/data/exercise-catalog';
+import { exerciseProgressSetup } from '@/data/lift-progress';
 import type { WorkoutExercise, WorkoutSet } from '@/data/workout';
 import { reviewWorkoutSet, workoutLoadModes } from '@/data/workout-validation';
 
@@ -242,6 +244,7 @@ export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onCha
             <Text accessibilityRole="header" style={styles.title}>{name}</Text>
             {detail && <Text style={styles.detail}>{detail}</Text>}
           </View>
+          <LiftProgressShortcut selection={{ exerciseId: exercise.exerciseId, ...exerciseProgressSetup(exercise) }} />
           {saveFailed && <WorkoutSaveError onRetry={onRetrySave} />}
           <WorkoutSetEditor exercise={exercise} onChange={onChange} />
           <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setConfirmRemoval(true); }} style={({ pressed }) => [styles.remove, pressed && styles.dimmed]}>
