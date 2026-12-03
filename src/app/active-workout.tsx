@@ -5,7 +5,7 @@ import { Keyboard } from 'react-native';
 
 import { ActionDialog } from '@/components/action-dialog';
 import { ActiveWorkoutLog, WorkoutLoadStatus } from '@/components/active-workout-log';
-import { WorkoutExerciseEditor } from '@/components/workout-exercise-editor';
+import { WorkoutExerciseEditor, WorkoutSetEditor } from '@/components/workout-exercise-editor';
 import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
 import { initialWorkoutExercise, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord } from '@/data/workout';
 import { discardWorkoutDraft, finishWorkoutDraft, getWorkoutDraft, updateWorkoutDraft } from '@/data/workout-storage';
@@ -99,7 +99,7 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
   useEffect(() => {
     if (discardStatus === 'discarded') router.dismissTo('/workouts');
     if (finishState.status === 'saved') {
-      router.replace({ pathname: '/workout-summary', params: { workoutId: finishState.id } });
+      router.replace({ pathname: '/workout-summary', params: { workoutId: finishState.id, saved: '1' } });
     }
   }, [discardStatus, finishState]);
 
@@ -149,19 +149,28 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
   }
 
   const { draft } = state;
+  const [firstExercise] = draft.exercises;
   const selected = exerciseIndex === null ? undefined : draft.exercises[exerciseIndex];
   const retrySave = () => { if (draftRef.current) save(draftRef.current); };
-  if (selected && exerciseIndex !== null) {
-    function changeExercise(change: (entry: WorkoutExercise) => WorkoutExercise) {
-      edit((current) => current.map((entry, index) => index === exerciseIndex ? change(entry) : entry));
-    }
+  const finishing = finishState.status === 'saving' || finishState.status === 'saved';
 
+  function changeExercise(position: number, change: (entry: WorkoutExercise) => WorkoutExercise) {
+    edit((current) => current.map((entry, index) => index === position ? change(entry) : entry));
+  }
+
+  function openExercise(index: number) {
+    if (closing.current) return;
+    Keyboard.dismiss();
+    setExerciseIndex(index);
+  }
+
+  if (selected && exerciseIndex !== null) {
     return (
       <WorkoutExerciseEditor
         exercise={selected}
         saveFailed={saveStatus === 'error'}
         onRetrySave={retrySave}
-        onChange={changeExercise}
+        onChange={(change) => changeExercise(exerciseIndex, change)}
         onRemove={() => {
           edit((exercises) => exercises.filter((_, index) => index !== exerciseIndex));
           closeExercise();
@@ -178,13 +187,22 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
         draft={draft}
         saving={saveStatus === 'saving'}
         saveFailed={saveStatus === 'error'}
-        finishing={finishState.status === 'saving' || finishState.status === 'saved'}
+        finishing={finishing}
         finishFailed={finishState.status === 'error'}
         onRetrySave={retrySave}
         onBack={goBack}
         onDiscard={() => { if (!closing.current) setDiscardStatus('confirm'); }}
         onFinish={() => void finish()}
-        onEdit={(index) => { if (!closing.current) setExerciseIndex(index); }}
+        onEdit={openExercise}
+        firstExerciseEditor={firstExercise && (
+          <WorkoutSetEditor
+            key={exerciseSelectionKey(firstExercise)}
+            exercise={firstExercise}
+            onChange={(change) => changeExercise(0, change)}
+            onEdit={() => openExercise(0)}
+            disabled={finishing}
+          />
+        )}
         onAdd={() => {
           if (closing.current) return;
           const request = String(++pickSequence.current);

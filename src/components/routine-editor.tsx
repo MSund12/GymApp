@@ -34,6 +34,8 @@ export function RoutineEditor({
   onChangeName, onAddExercise, onAdjustWorkingSets, onRemoveExercises, onUndo, onToggleWeekday, onSave, onDelete, onBack,
 }: Props) {
   const hasExercises = exercises.length > 0;
+  const description = title === 'Edit routine' ? 'Choose the weekdays this routine repeats.'
+    : hasExercises ? 'Save a list of exercises and a working-set target for each.' : undefined;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -44,8 +46,11 @@ export function RoutineEditor({
         trailingAction={onDelete ? { label: 'Delete', accessibilityLabel: 'Delete routine', onPress: onDelete, disabled: busy } : undefined}
       />
       <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <ScrollView contentContainerStyle={[styles.content, !description && styles.emptyContent]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+            {description && <Text style={styles.description}>{description}</Text>}
+          </View>
           <View style={styles.field}>
             <Text style={styles.nameLabel}>Routine name</Text>
             <TextInput
@@ -157,8 +162,11 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   content: {
     width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22,
-    paddingTop: 16, paddingBottom: 20, gap: 20,
+    paddingTop: 10, paddingBottom: 20, gap: 12,
   },
+  emptyContent: { paddingTop: 18, gap: 20 },
+  heading: { gap: 4 },
+  description: { color: colors.muted, fontSize: 14, lineHeight: 18 },
   title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
   field: { gap: 5 },
   nameLabel: { color: colors.muted, fontSize: 13, lineHeight: 17, fontWeight: '500' },
@@ -169,8 +177,8 @@ const styles = StyleSheet.create({
   filledInput: { backgroundColor: colors.surface },
   exerciseSection: { gap: 12 },
   exerciseHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  sectionTitle: { color: colors.text, fontSize: 18, lineHeight: 24, fontWeight: '700' },
-  setHeading: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
+  sectionTitle: { color: colors.text, fontSize: 18, lineHeight: 23, fontWeight: '700' },
+  setHeading: { color: colors.muted, fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
   exerciseList: { gap: 6 },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   exerciseActions: { flexDirection: 'row', gap: 8 },

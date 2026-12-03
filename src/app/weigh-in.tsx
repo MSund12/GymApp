@@ -49,15 +49,25 @@ export default function WeighInScreen() {
           keyboardDismissMode="on-drag"
         >
           <View style={styles.heading}>
-            <Text accessibilityRole="header" style={weightStyles.title}>{history.ready ? title : 'Weigh-in'}</Text>
+            <Text accessibilityRole="header" style={[weightStyles.title, (first || (fixedDate && isToday)) && styles.todayTitle]}>
+              {history.ready ? title : 'Weigh-in'}
+            </Text>
             {history.ready && entry && isToday && <Text style={weightStyles.muted}>Edit the weigh-in you saved for today.</Text>}
-            {history.ready && !fixedDate && <Text style={weightStyles.muted}>One entry per day. Saving again updates that date.</Text>}
+            {history.ready && !entry && fixedDate && isToday && <Text style={weightStyles.muted}>Add a weigh-in for today.</Text>}
+            {history.ready && !first && !fixedDate && <Text style={weightStyles.muted}>One entry per day. Saving again updates that date.</Text>}
           </View>
           <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
           {history.ready ? (
             <>
-              <View style={styles.form}>
-                <WeightInput unit={history.unit} value={form.weight} onChange={form.changeWeight} onSubmit={save} />
+              <View style={[styles.form, first && styles.firstForm]}>
+                <WeightInput
+                  unit={history.unit}
+                  value={form.weight}
+                  form={!first}
+                  showUnitInLabel={fixedDate && isToday && !first}
+                  onChange={form.changeWeight}
+                  onSubmit={save}
+                />
                 {fixedDate ? (
                   <View style={weightStyles.field}>
                     <Text style={weightStyles.fieldLabel}>Date</Text>
@@ -69,7 +79,7 @@ export default function WeighInScreen() {
                     </View>
                   </View>
                 ) : (
-                  <DatePicker value={date} onChange={form.changeDate} />
+                  <DatePicker value={date} onChange={form.changeDate} form={!first} />
                 )}
                 {(!fixedDate || first) && (
                   <View style={styles.row}>
@@ -124,15 +134,17 @@ export default function WeighInScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingTop: 12, paddingBottom: 16 },
+  content: { gap: 15, paddingTop: 10, paddingBottom: 16 },
   heading: { gap: 4 },
+  todayTitle: { fontSize: 28, lineHeight: 36, letterSpacing: -1.2 },
   form: { padding: 16, gap: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  firstForm: { borderWidth: 0, gap: 12 },
   inputUnit: { color: colors.muted, fontSize: 13 },
   fixedDate: { minHeight: 48, paddingHorizontal: 13, paddingVertical: 10, backgroundColor: colors.surface },
   date: { color: colors.text, fontSize: 15, flexShrink: 1, fontWeight: '500' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   previous: { gap: 8, borderRadius: 20, padding: 16, backgroundColor: colors.control },
-  eyebrow: { color: colors.accent, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
+  eyebrow: { color: colors.accent, fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8 },
   delete: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
   deleteText: { color: colors.error, fontSize: 14, fontWeight: '500' },
 });

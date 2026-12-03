@@ -23,8 +23,10 @@ export default function WeightHistoryScreen() {
         contentContainerStyle={[weightStyles.content, styles.content]}
         ListHeaderComponent={(
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={weightStyles.title}>Weight history</Text>
-            <Text style={weightStyles.muted}>Browse and edit your saved weigh-ins.</Text>
+            <View style={styles.heading}>
+              <Text accessibilityRole="header" style={weightStyles.title}>Weight history</Text>
+              <Text style={weightStyles.muted}>Browse and edit your saved weigh-ins.</Text>
+            </View>
             <ImportWeightsButton heading={currentMonth} />
             <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
           </View>
@@ -56,8 +58,9 @@ export default function WeightHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 12, paddingBottom: 24 },
-  header: { gap: 10, paddingBottom: 8 },
+  content: { paddingTop: 10, paddingBottom: 24 },
+  header: { gap: 12, paddingBottom: 10 },
+  heading: { gap: 4 },
   group: { gap: 8 },
   separator: { height: 6 },
 });

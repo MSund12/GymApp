@@ -84,6 +84,7 @@ function MonthButton({ label, symbol, disabled, onPress }: {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={{ top: 6, bottom: 6 }}
       style={({ pressed }) => [styles.monthTarget, (pressed || disabled) && styles.pressed]}
     >
       <View style={styles.monthButton}><Text style={styles.monthSymbol}>{symbol}</Text></View>
@@ -99,7 +100,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   month: { flexShrink: 1, color: colors.text, fontSize: 17, lineHeight: 22, fontWeight: '700' },
   monthActions: { flexDirection: 'row', gap: 4 },
-  monthTarget: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  monthTarget: { minWidth: 32, minHeight: 33, alignItems: 'center', justifyContent: 'center' },
   monthButton: { backgroundColor: colors.control, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8 },
   monthSymbol: { color: colors.muted, fontSize: 13, lineHeight: 17, fontWeight: '500' },
   week: { flexDirection: 'row', gap: 2 },

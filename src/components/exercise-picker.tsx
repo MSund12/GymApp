@@ -79,9 +79,10 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
   );
 }
 
-function PickerCatalog({ added, forWorkout, busy, query, filter, onChangeQuery, onChangeFilter, onPressExercise }: {
+function PickerCatalog({ added, forWorkout, quickStart, busy, query, filter, onChangeQuery, onChangeFilter, onPressExercise }: {
   added?: ReadonlySet<string>;
   forWorkout?: boolean;
+  quickStart?: boolean;
   busy?: boolean;
   query: string;
   filter: Filter;
@@ -159,7 +160,7 @@ function PickerCatalog({ added, forWorkout, busy, query, filter, onChangeQuery, 
               <Text style={styles.rowDetail}>{item.detail}</Text>
             </View>
             <Text aria-hidden style={styles.rowAction}>
-              {alreadyAdded ? 'Added' : added && !variants ? 'Add' : '›'}
+              {alreadyAdded ? 'Added' : quickStart || (added && !variants) ? 'Add' : '›'}
             </Text>
           </Pressable>
         );
@@ -235,10 +236,11 @@ function VariationPicker({ exercise, variants, added, busy, onSelect }: {
   );
 }
 
-export function ExercisePicker({ exercise, added, forWorkout, busy, error, onBack, onChooseVariation, onSelect }: {
+export function ExercisePicker({ exercise, added, forWorkout, quickStart, busy, error, onBack, onChooseVariation, onSelect }: {
   exercise?: Exercise;
   added?: ReadonlySet<string>;
   forWorkout?: boolean;
+  quickStart?: boolean;
   busy?: boolean;
   error?: string;
   onBack: () => void;
@@ -258,6 +260,7 @@ export function ExercisePicker({ exercise, added, forWorkout, busy, error, onBac
         <PickerCatalog
           added={added}
           forWorkout={forWorkout}
+          quickStart={quickStart}
           busy={busy}
           query={query}
           filter={filter}
@@ -276,7 +279,7 @@ export function ExercisePicker({ exercise, added, forWorkout, busy, error, onBac
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 10, paddingBottom: 12 },
-  catalogHeader: { gap: 12, paddingBottom: 16 },
+  catalogHeader: { gap: 10, paddingBottom: 16 },
   heading: { gap: 4 },
   title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
   description: { color: colors.muted, fontSize: 14, lineHeight: 18 },
@@ -286,7 +289,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border, paddingHorizontal: 13, backgroundColor: colors.surface,
   },
   searchIcon: { width: 15.38, height: 15.38 },
-  searchInput: { flex: 1, minHeight: 44, paddingVertical: 8, color: colors.text, fontSize: 15 },
+  searchInput: { flex: 1, minHeight: 44, paddingVertical: 8, color: colors.text, fontSize: 14, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chipTarget: { minHeight: 44, justifyContent: 'center' },
   chip: { minHeight: 33, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: colors.control },
@@ -304,12 +307,12 @@ const styles = StyleSheet.create({
   rowAction: { color: colors.accent, fontSize: 13, fontWeight: '500' },
   separator: { height: 5 },
   variationContent: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 10, gap: 14 },
-  panel: { gap: 7, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, backgroundColor: colors.surface },
+  panel: { gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, backgroundColor: colors.surface },
   target: {
     flexDirection: 'row', justifyContent: 'space-between', gap: 16, borderTopWidth: 1,
-    borderTopColor: colors.border, paddingTop: 9,
+    borderTopColor: colors.border, paddingTop: 10,
   },
-  targetLabel: { color: colors.muted, fontSize: 13 },
-  targetValue: { flexShrink: 1, color: colors.text, textAlign: 'right', fontSize: 14, fontWeight: '500' },
+  targetLabel: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  targetValue: { flexShrink: 1, color: colors.text, textAlign: 'right', fontSize: 14, lineHeight: 18, fontWeight: '500' },
   pressed: { opacity: 0.75 },
 });

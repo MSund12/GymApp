@@ -12,9 +12,9 @@ const calendarIcon = require('../../assets/calendar/calendar.svg');
 const previousIcon = require('../../assets/calendar/previous-month.svg');
 const nextIcon = require('../../assets/calendar/next-month.svg');
 
-type Props = { value: string; onChange: (date: string) => void };
+type Props = { value: string; onChange: (date: string) => void; form?: boolean };
 
-export function DatePicker({ value, onChange }: Props) {
+export function DatePicker({ value, onChange, form }: Props) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => startOfMonth(value));
   const todayKey = today();
@@ -43,9 +43,11 @@ export function DatePicker({ value, onChange }: Props) {
           }
           setOpen(!open);
         }}
-        style={({ pressed }) => [weightStyles.fieldControl, pressed && styles.dimmed]}
+        style={({ pressed }) => [weightStyles.fieldControl, form && styles.formControl, pressed && styles.dimmed]}
       >
-        <Text style={styles.date}>{value === todayKey ? 'Today' : formatWeightDate(value)}</Text>
+        <Text style={[styles.date, form && styles.formDate]}>
+          {form ? formatDate(value, { weekday: 'long', month: 'long', day: 'numeric' }) : value === todayKey ? 'Today' : formatWeightDate(value)}
+        </Text>
         <View style={styles.calendarIconSlot}>
           <Image source={calendarIcon} style={styles.calendarIcon} tintColor={colors.accent} />
         </View>
@@ -118,6 +120,8 @@ export function DatePicker({ value, onChange }: Props) {
 
 const styles = StyleSheet.create({
   date: { color: colors.text, fontSize: 14, lineHeight: 19, fontWeight: '500', flexShrink: 1 },
+  formControl: { backgroundColor: colors.surface, minHeight: 48, paddingHorizontal: 13 },
+  formDate: { fontSize: 16, lineHeight: 20 },
   calendarIconSlot: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   calendarIcon: { width: 15.5, height: 17 },
   calendar: { gap: 4 },

@@ -36,16 +36,15 @@ function RoutineCard({ routine, starting, onStart }: { routine: Routine; startin
         >
           <Text style={styles.createButtonText}>Start</Text>
         </Pressable>
-        <Link href={{ pathname: '/routine-editor', params: { routineId: routine.id } }} push asChild>
-          <Pressable accessibilityLabel={`Edit ${routine.name}`} style={styles.routineAction}>
+        <Link href={{ pathname: '/routine-editor', params: { routineId: routine.id } }} push asChild style={styles.routineAction}>
+          <Pressable accessibilityLabel={`Edit ${routine.name}`}>
             <Text style={styles.createButtonText}>Edit</Text>
           </Pressable>
         </Link>
-        <Link href={{ pathname: '/workout-history', params: { filter: `routine:${routine.id}` } }} asChild>
+        <Link href={{ pathname: '/workout-history', params: { filter: `routine:${routine.id}` } }} asChild style={[styles.routineAction, styles.historyAction]}>
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`History for ${routine.name}`}
-            style={({ pressed }) => [styles.routineAction, styles.historyAction, pressed && styles.pressed]}
           >
             <Text style={styles.createButtonText}>History</Text>
           </Pressable>
@@ -98,18 +97,19 @@ export default function WorkoutsScreen() {
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <FlatList
         style={styles.screen}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, hasRoutines && styles.populatedContent]}
         data={state.status === 'ready' ? state.routines : []}
         keyExtractor={(routine) => routine.id}
         renderItem={({ item }) => <RoutineCard routine={item} starting={starting} onStart={() => void startWorkout(item.id)} />}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={(
-          <View style={styles.header}>
+          <View style={[styles.header, hasRoutines && styles.populatedHeader]}>
             <View style={styles.heading}>
               <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
               {hasRoutines && <Text style={styles.subtitle}>Start a session or train from a saved routine.</Text>}
             </View>
-            <View style={styles.quickStart}>
+            <View style={[styles.quickStart, hasRoutines && !activeWorkout && styles.quickStartLarge]}>
+              {hasRoutines && !activeWorkout && <Text style={styles.quickLabel}>QUICK START</Text>}
               <Text style={[styles.quickTitle, hasRoutines && !activeWorkout && styles.quickTitleLarge]}>
                 {activeWorkout ? 'Workout in progress' : 'Start a workout'}
               </Text>
@@ -133,8 +133,8 @@ export default function WorkoutsScreen() {
             <View style={styles.sectionHeading}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>Your routines</Text>
               {hasRoutines && (
-                <Link href="/routine-editor" push asChild>
-                  <Pressable accessibilityLabel="Create routine" style={styles.createLink}>
+                <Link href="/routine-editor" push asChild style={styles.createLink}>
+                  <Pressable accessibilityLabel="Create routine">
                     <Text style={styles.createLinkText}>+ Create</Text>
                   </Pressable>
                 </Link>
@@ -162,8 +162,8 @@ export default function WorkoutsScreen() {
           <View style={styles.emptyCard}>
             <Text style={styles.sectionTitle}>No routines yet</Text>
             <Text style={styles.routineDetail}>Save a set of exercises you can repeat.</Text>
-            <Link href="/routine-editor" push asChild>
-              <Pressable style={styles.createButton}>
+            <Link href="/routine-editor" push asChild style={styles.createButton}>
+              <Pressable>
                 <Text style={styles.createButtonText}>Create routine</Text>
               </Pressable>
             </Link>
@@ -176,11 +176,11 @@ export default function WorkoutsScreen() {
               <Link
                 href={{ pathname: '/workout-history', params: { view: 'calendar', date: latestWorkout.localDate } }}
                 asChild
+                style={styles.createLink}
               >
                 <Pressable
                   accessibilityRole="link"
                   accessibilityLabel="Open calendar for latest session"
-                  style={({ pressed }) => [styles.createLink, pressed && styles.pressed]}
                 >
                   <Text style={styles.createLinkText}>Calendar</Text>
                 </Pressable>
@@ -199,21 +199,25 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
     width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22,
-    paddingTop: 20, paddingBottom: 24,
+    paddingTop: 18, paddingBottom: 12,
   },
-  header: { gap: 20, paddingBottom: 12 },
+  populatedContent: { paddingTop: 13 },
+  header: { gap: 20, paddingBottom: 10 },
+  populatedHeader: { gap: 15, paddingBottom: 11 },
   heading: { gap: 4 },
   subtitle: { color: colors.muted, fontSize: 14, lineHeight: 18 },
-  quickStart: { gap: 8, padding: 16, borderRadius: 20, backgroundColor: colors.highlight },
-  quickTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  quickTitleLarge: { fontSize: 24, lineHeight: 30 },
-  quickDetail: { color: colors.onBlue, fontSize: 13, lineHeight: 18, marginBottom: 4 },
+  quickStart: { gap: 6, padding: 16, borderRadius: 20, backgroundColor: colors.highlight },
+  quickStartLarge: { gap: 11 },
+  quickLabel: { color: colors.onBlue, fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, marginTop: 3 },
+  quickTitle: { color: colors.text, fontSize: 18, lineHeight: 23, fontWeight: '700' },
+  quickTitleLarge: { fontSize: 24, lineHeight: 31 },
+  quickDetail: { color: colors.onBlue, fontSize: 13, lineHeight: 19, marginBottom: 4 },
   emptyWorkout: {
     minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,
     paddingVertical: 8, borderRadius: 12, backgroundColor: colors.control,
   },
   sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  latestSection: { marginTop: 12, gap: 8 },
+  latestSection: { marginTop: 11, gap: 11 },
   createButton: {
     minHeight: 48, marginTop: 8, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.control,
@@ -222,8 +226,8 @@ const styles = StyleSheet.create({
   createLink: { minHeight: 44, justifyContent: 'center' },
   createLinkText: { color: colors.accent, fontSize: 13, fontWeight: '500' },
   pressed: { opacity: 0.75 },
-  title: { color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -1 },
-  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
+  sectionTitle: { color: colors.text, fontSize: 18, lineHeight: 24, fontWeight: '700' },
   routineCard: { backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 4 },
   emptyCard: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 4 },
   routineName: { color: colors.text, fontSize: 16, lineHeight: 20, fontWeight: '700' },

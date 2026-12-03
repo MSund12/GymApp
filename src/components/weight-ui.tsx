@@ -8,28 +8,30 @@ export { PrimaryAction as WeightAction, PrimaryActionFooter as WeightActionFoote
 type WeightInputProps = {
   unit: WeightUnit;
   value: string;
+  form?: boolean;
+  showUnitInLabel?: boolean;
   onChange: (value: string) => void;
   onSubmit: () => void;
 };
 
-export function WeightInput({ unit, value, onChange, onSubmit }: WeightInputProps) {
+export function WeightInput({ unit, value, form, showUnitInLabel, onChange, onSubmit }: WeightInputProps) {
   return (
     <View style={weightStyles.field}>
-      <Text style={weightStyles.fieldLabel}>Weight</Text>
-      <View style={weightStyles.fieldControl}>
+      <Text style={weightStyles.fieldLabel}>{showUnitInLabel ? `Weight (${unit})` : 'Weight'}</Text>
+      <View style={[weightStyles.fieldControl, form && styles.formControl]}>
         <TextInput
           accessibilityLabel={`Weight in ${unit}`}
           value={value}
           onChangeText={onChange}
           placeholder="Enter weight"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.text}
           keyboardAppearance="dark"
           selectionColor={colors.accent}
           keyboardType="decimal-pad"
           returnKeyType="done"
           onSubmitEditing={onSubmit}
           maxLength={9}
-          style={styles.weightInput}
+          style={[styles.weightInput, form && styles.formInput]}
         />
         <Text style={styles.inputUnit}>{unit}</Text>
       </View>
@@ -76,10 +78,10 @@ export function WeightStorageError({ message, retry }: { message: string; retry?
 export const weightStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 20 },
-  title: { color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -1 },
-  heading: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
+  heading: { color: colors.text, fontSize: 19, lineHeight: 24, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  link: { color: colors.accent, fontSize: 14, fontWeight: '500' },
+  link: { color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '500' },
   linkTarget: { minHeight: 44, justifyContent: 'center' },
   error: { color: colors.error, fontSize: 14, lineHeight: 20 },
   card: { backgroundColor: colors.highlight, borderRadius: 20, padding: 16 },
@@ -94,8 +96,10 @@ export const weightStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  weightInput: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 8, color: colors.text, fontSize: 16, fontVariant: ['tabular-nums'] },
-  inputUnit: { color: colors.muted, fontSize: 12 },
+  weightInput: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 8, color: colors.text, fontSize: 14, lineHeight: 18, fontWeight: '500', fontVariant: ['tabular-nums'] },
+  formControl: { minHeight: 48, paddingHorizontal: 13, backgroundColor: colors.surface },
+  formInput: { minHeight: 46, fontSize: 16, lineHeight: 20 },
+  inputUnit: { color: colors.muted, fontSize: 12, lineHeight: 16, fontWeight: '500' },
   units: { flexDirection: 'row', gap: 4 },
   unitTarget: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   unitPill: { minWidth: 38, minHeight: 34, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.control, paddingHorizontal: 8, paddingVertical: 6 },

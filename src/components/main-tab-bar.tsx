@@ -49,7 +49,7 @@ export function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps
             onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
           >
             <View style={[styles.pill, selected && styles.current]}>
-              {icon && <Image source={icon.source} style={{ width: icon.width, height: icon.height }} tintColor={selected ? colors.accent : colors.icon} />}
+              {icon && <Image source={icon.source} style={{ width: icon.width, height: icon.height }} tintColor={colors.icon} />}
               <Text style={[styles.label, selected && styles.currentLabel]}>{label}</Text>
             </View>
           </Pressable>
@@ -62,8 +62,8 @@ export function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', backgroundColor: colors.surface, borderTopColor: colors.border, borderTopWidth: 1, paddingTop: 7 },
   target: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  pill: { width: '100%', maxWidth: 76, minHeight: 52, borderRadius: 12, paddingHorizontal: 4, paddingVertical: 6, gap: 5, alignItems: 'center', justifyContent: 'center' },
-  current: { backgroundColor: colors.control },
+  pill: { width: '100%', maxWidth: 70, minHeight: 52, borderWidth: 1, borderColor: 'transparent', borderRadius: 12, paddingHorizontal: 4, paddingVertical: 5, gap: 4, alignItems: 'center', justifyContent: 'center' },
+  current: { backgroundColor: colors.control, borderColor: colors.control },
   label: { color: colors.muted, fontSize: 11, lineHeight: 14, fontWeight: '500', textAlign: 'center' },
-  currentLabel: { color: colors.accent },
+  currentLabel: { color: colors.accent, fontWeight: '700' },
 });

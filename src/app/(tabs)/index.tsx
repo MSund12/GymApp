@@ -30,7 +30,7 @@ export default function HomeScreen() {
           <Text accessibilityRole="header" style={weightStyles.title}>Home</Text>
           {date && <Text style={weightStyles.muted}>{formatDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>}
         </View>
-        {date && <TodayWorkout date={date} />}
+        {date && <TodayWorkout date={date} firstUse={history.ready && !latest} />}
         <View style={styles.section}>
           <View style={styles.row}>
             <Text accessibilityRole="header" style={weightStyles.heading}>Weight</Text>
@@ -65,10 +65,10 @@ const styles = StyleSheet.create({
   heading: { gap: 4 },
   section: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 },
-  details: { paddingVertical: 8 },
+  details: { paddingVertical: 10 },
   card: { gap: 6 },
-  value: { fontSize: 32 },
+  value: { fontSize: 32, lineHeight: 40 },
   unit: { fontSize: 16, fontWeight: '500', color: colors.onBlue },
-  date: { fontSize: 13, color: colors.onBlue },
-  trend: { color: colors.onBlue, fontSize: 13, fontWeight: '500' },
+  date: { color: colors.onBlue, fontSize: 12, lineHeight: 16 },
+  trend: { color: colors.onBlue, fontSize: 12, lineHeight: 16, fontWeight: '500' },
 });

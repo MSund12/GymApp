@@ -89,12 +89,12 @@ export default function WorkoutHistoryScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <FlatList
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, (isCalendar || savedWorkouts.length > 0) && styles.populatedContent]}
         data={workouts}
         keyExtractor={(workout) => workout.id}
         ListHeaderComponent={(
           <View style={styles.heading}>
-            <View style={styles.titleBlock}>
+            <View style={[styles.titleBlock, !isCalendar && styles.sessionsTitleBlock]}>
               <Text accessibilityRole="header" style={styles.title}>History</Text>
               <View role="tablist" style={styles.filterChoices}>
                 {historyViews.map(({ value, label }) => {
@@ -186,8 +186,10 @@ export default function WorkoutHistoryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 18, paddingBottom: 12 },
+  populatedContent: { paddingTop: 12 },
   heading: { gap: 8 },
   titleBlock: { gap: 4 },
+  sessionsTitleBlock: { gap: 6 },
   title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.3 },
   filters: { marginTop: 9, gap: 6 },
   filterLabel: { color: colors.muted, fontSize: 13, lineHeight: 18, fontWeight: '500' },

@@ -29,11 +29,10 @@ export function WorkoutSessionRow({ workout, variant = 'sessions' }: { workout: 
   const details = sessionDetails(workout, variant);
 
   return (
-    <Link href={{ pathname: '/workout-summary', params: { workoutId: workout.id } }} push asChild>
+    <Link href={{ pathname: '/workout-summary', params: { workoutId: workout.id } }} push asChild style={styles.row}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`View ${title}, ${details}`}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
         <View style={styles.body}>
           <Text style={styles.title}>{title}</Text>
@@ -54,5 +53,4 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 15, lineHeight: 19, fontWeight: '500' },
   detail: { color: colors.muted, fontSize: 12, lineHeight: 15 },
   action: { color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '500' },
-  pressed: { opacity: 0.75 },
 });

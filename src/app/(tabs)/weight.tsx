@@ -86,13 +86,13 @@ export default function WeightScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: 20, paddingBottom: 24 },
-  summary: { gap: 8 },
+  summary: { gap: 4, paddingBottom: 14 },
   empty: { gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   eyebrow: { color: colors.onBlue, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
-  value: { fontSize: 40 },
-  unit: { fontWeight: '500', fontSize: 18, color: colors.onBlue },
-  date: { color: colors.onBlue, fontSize: 13 },
+  value: { fontSize: 40, lineHeight: 49, letterSpacing: -1.7 },
+  unit: { fontWeight: '500', fontSize: 19, letterSpacing: 0, color: colors.onBlue },
+  date: { color: colors.onBlue, fontSize: 12, lineHeight: 15 },
   badge: { color: colors.onBlue, backgroundColor: colors.badge, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, fontWeight: '500' },
   recents: { gap: 6 },
   details: { paddingVertical: 12 },

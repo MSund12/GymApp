@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     paddingTop: 12, paddingBottom: 20, gap: 16,
   },
   heading: { gap: 4 },
-  title: { color: colors.text, fontSize: 34, lineHeight: 44, fontWeight: '700' },
+  title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.3 },
   description: { color: colors.muted, fontSize: 14, lineHeight: 18 },
   exerciseRow: {
     minHeight: 58, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4,
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   },
   exerciseInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 124, gap: 2 },
   exerciseName: { color: colors.text, fontSize: 14, lineHeight: 18, fontWeight: '500' },
-  muted: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  muted: { color: colors.muted, fontSize: 12, lineHeight: 16 },
   stepper: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' },
   setTarget: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   setButton: { minWidth: 36, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.control },

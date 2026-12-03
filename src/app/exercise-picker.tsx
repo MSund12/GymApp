@@ -28,6 +28,7 @@ function QuickWorkoutPicker() {
     <>
       <ExercisePicker
         exercise={exercise}
+        quickStart
         busy={starting || !!opening}
         error={startError}
         onBack={() => {

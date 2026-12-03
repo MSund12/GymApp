@@ -33,11 +33,10 @@ function SummaryRow({ name, detail, href }: { name: string; detail: string; href
   if (!href) return <View style={styles.row}>{copy}</View>;
 
   return (
-    <Link href={href} push asChild>
+    <Link href={href} push asChild style={[styles.row, styles.actionRow]}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`View saved routine plan, ${name}, ${detail}`}
-        style={({ pressed }) => [styles.row, styles.actionRow, pressed && styles.pressed]}
       >
         {copy}
         <Text style={styles.link}>View</Text>
@@ -111,7 +110,7 @@ function SavedRoutinePlan({ routine, routineId }: { routine: WorkoutRoutineSnaps
   );
 }
 
-function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
+function WorkoutDetails({ workout, justSaved }: { workout: WorkoutRecord; justSaved: boolean }) {
   const { routine } = workout;
   const routineName = workoutRoutineId(workout) ? routine?.name : undefined;
   const exercises = workout.exercises.flatMap((exercise) => {
@@ -126,24 +125,34 @@ function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
   const quickDetails = [countLabel(exercises.length, 'exercise'), countLabel(totals.working, 'working set')];
   if (totals.warmup) quickDetails.push(countLabel(totals.warmup, 'warm-up set'));
   quickDetails.push(workoutDurationLabel(workout));
+  const seconds = Math.floor((workout.finishedAt - workout.startedAt) / 1000);
+  const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
   return (
     <>
       <View style={[styles.hero, !routine && styles.quickHero]}>
-        <Text style={routine ? styles.saved : styles.badge}>{routine ? 'WORKOUT SAVED' : 'Workout saved'}</Text>
+        {routine ? justSaved && <Text style={styles.saved}>WORKOUT SAVED</Text> : <Text style={styles.badge}>Workout saved</Text>}
         <Text accessibilityRole="header" style={styles.title}>{workoutTitle(workout)}</Text>
         {routine ? (
           <>
             <Text style={styles.date}>{formatDate(workout.localDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</Text>
             <View style={styles.metrics}>
+              {!justSaved && (
+                <View style={styles.metric}>
+                  <Text style={styles.count}>{elapsed}</Text>
+                  <Text style={styles.metricLabel}>Duration</Text>
+                </View>
+              )}
               <View style={styles.metric}>
                 <Text style={styles.count}>{totals.working}</Text>
                 <Text style={styles.metricLabel}>Working sets</Text>
               </View>
-              <View style={styles.metric}>
-                <Text style={styles.count}>{totals.warmup}</Text>
-                <Text style={styles.metricLabel}>Warm-up sets</Text>
-              </View>
+              {justSaved && (
+                <View style={styles.metric}>
+                  <Text style={styles.count}>{totals.warmup}</Text>
+                  <Text style={styles.metricLabel}>Warm-up sets</Text>
+                </View>
+              )}
             </View>
           </>
         ) : <Text style={styles.quickDetail}>{quickDetails.join(' · ')}</Text>}
@@ -167,7 +176,7 @@ function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
   );
 }
 
-function WorkoutSummary({ workoutId, showRoutine }: { workoutId?: string; showRoutine: boolean }) {
+function WorkoutSummary({ workoutId, showRoutine, justSaved }: { workoutId?: string; showRoutine: boolean; justSaved: boolean }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -193,7 +202,7 @@ function WorkoutSummary({ workoutId, showRoutine }: { workoutId?: string; showRo
       <ScrollView style={styles.screen} contentContainerStyle={[styles.content, !showPlan && !workout?.routine && styles.quickContent]}>
         {workout && (showPlan && workout.routine ? (
           <SavedRoutinePlan routine={workout.routine} routineId={workoutRoutineId(workout)} />
-        ) : <WorkoutDetails workout={workout} />)}
+        ) : <WorkoutDetails workout={workout} justSaved={justSaved} />)}
         {state.status === 'loading' && <ActivityIndicator accessibilityLabel="Loading workout" color={colors.accent} />}
         {state.status === 'missing' && <Text accessibilityRole="alert" style={styles.rowDetail}>This saved workout is no longer available.</Text>}
         {state.status === 'error' && (
@@ -212,9 +221,9 @@ function WorkoutSummary({ workoutId, showRoutine }: { workoutId?: string; showRo
 }
 
 export default function WorkoutSummaryScreen() {
-  const { workoutId, view } = useLocalSearchParams<{ workoutId?: string; view?: string }>();
+  const { workoutId, view, saved } = useLocalSearchParams<{ workoutId?: string; view?: string; saved?: string }>();
   const id = typeof workoutId === 'string' ? workoutId : undefined;
-  return <WorkoutSummary key={id} workoutId={id} showRoutine={view === 'routine'} />;
+  return <WorkoutSummary key={id} workoutId={id} showRoutine={view === 'routine'} justSaved={saved === '1'} />;
 }
 
 const styles = StyleSheet.create({
@@ -246,7 +255,6 @@ const styles = StyleSheet.create({
   rowName: { color: colors.text, fontSize: 15, lineHeight: 19, fontWeight: '500' },
   rowDetail: { color: colors.muted, fontSize: 12, lineHeight: 15 },
   link: { color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '500' },
-  pressed: { opacity: 0.75 },
   set: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', borderTopColor: colors.border, borderTopWidth: 1, paddingTop: 6, marginTop: 4 },
   setLabel: { color: colors.text, fontSize: 12, lineHeight: 16, fontWeight: '500' },
   setDetail: { color: colors.muted, fontSize: 12, lineHeight: 16, flexShrink: 1 },

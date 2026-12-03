@@ -22,7 +22,7 @@ type WorkoutDay = {
   saved: WorkoutRecord[];
 };
 
-export function TodayWorkout({ date }: { date: string }) {
+export function TodayWorkout({ date, firstUse }: { date: string; firstUse?: boolean }) {
   const [schedule, setSchedule] = useState<Schedule>();
   const latestRequest = useRef(0);
   const load = useCallback(async () => {
@@ -71,6 +71,7 @@ export function TodayWorkout({ date }: { date: string }) {
       {current?.status === 'ready' && (
         <WorkoutDayContent
           day={current}
+          firstUse={firstUse}
           starting={starting}
           onResume={openWorkout}
           onQuickStart={() => void chooseFirstExercise()}
@@ -85,6 +86,7 @@ export function TodayWorkout({ date }: { date: string }) {
 
 type StartActions = {
   starting: boolean;
+  firstUse?: boolean;
   onQuickStart: () => void;
   onStartRoutine: (id: Routine['id']) => void;
 };
@@ -144,7 +146,7 @@ function WorkoutDayContent({ day, onResume, ...startActions }: StartActions & {
   );
 }
 
-function WorkoutStartActions({ date, routines, starting, onQuickStart, onStartRoutine }: StartActions & {
+function WorkoutStartActions({ date, routines, starting, firstUse, onQuickStart, onStartRoutine }: StartActions & {
   date: string;
   routines: readonly Routine[];
 }) {
@@ -153,7 +155,7 @@ function WorkoutStartActions({ date, routines, starting, onQuickStart, onStartRo
     return (
       <View style={styles.card}>
         <Text style={styles.empty}>No workout logged yet</Text>
-        <PrimaryAction label="Start workout" variant="secondary" disabled={starting} onPress={onQuickStart} />
+        <PrimaryAction label="Start workout" variant={firstUse ? 'primary' : 'secondary'} disabled={starting} onPress={onQuickStart} />
       </View>
     );
   }
@@ -217,11 +219,10 @@ function SavedWorkoutRow({ workout }: { workout: WorkoutRecord }) {
   const name = workoutTitle(workout);
   const detail = `Saved · ${workoutDetail(workout, 'saved')}`;
   return (
-    <Link href={{ pathname: '/workout-summary', params: { workoutId: workout.id } }} push asChild>
+    <Link href={{ pathname: '/workout-summary', params: { workoutId: workout.id } }} push asChild style={[styles.row, styles.compactRow]}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`View ${name}, ${detail}`}
-        style={({ pressed }) => [styles.row, styles.compactRow, pressed && styles.dimmed]}
       >
         <WorkoutRowDetails name={name} detail={detail} />
         <Text style={styles.link}>View</Text>

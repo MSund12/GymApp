@@ -81,9 +81,10 @@ function SetOption({ label, setName, selected, onPress }: {
   );
 }
 
-function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, onChange }: {
+function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, highlighted, onChange }: {
   entry: WorkoutSet; number: number; defaultVariant?: string; variants?: readonly ExerciseVariant[];
   modes: ReturnType<typeof workoutLoadModes>; showLoad: boolean;
+  highlighted: boolean;
   onChange: (change: (set: WorkoutSet) => WorkoutSet) => void;
 }) {
   const name = `${entry.kind === 'warmup' ? 'warm-up' : 'working'} set ${number}`;
@@ -97,7 +98,7 @@ function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, onCh
     : status === 'unlogged' ? 'Mark this set as done to log it.' : '';
 
   return (
-    <View style={styles.setGroup}>
+    <View style={[styles.setGroup, highlighted && styles.highlightedSet]}>
       <View style={styles.setLine}>
         <View style={styles.numberSlot}><Text style={styles.setNumber}>{entry.kind === 'warmup' ? `W${number}` : number}</Text></View>
         {mode !== 'bodyweight' ? (
@@ -151,20 +152,19 @@ function SetRow({ entry, number, defaultVariant, variants, modes, showLoad, onCh
   );
 }
 
-export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onChange, onRemove, onDone }: {
+export function WorkoutSetEditor({ exercise, onChange, onEdit, disabled }: {
   exercise: WorkoutExercise;
-  saveFailed: boolean;
-  onRetrySave: () => void;
   onChange: (change: (exercise: WorkoutExercise) => WorkoutExercise) => void;
-  onRemove: () => void;
-  onDone: () => void;
+  onEdit?: () => void;
+  disabled?: boolean;
 }) {
-  const [confirmRemoval, setConfirmRemoval] = useState(false);
   const { catalog, name, detail } = workoutExerciseDetails(exercise);
   const modes = workoutLoadModes(catalog);
   const showLoad = modes.some((mode) => mode !== 'bodyweight');
   const indexed = exercise.sets.map((entry, index) => ({ entry, index }));
   const groups = setKinds.map((kind) => ({ kind, entries: indexed.filter(({ entry }) => entry.kind === kind) }));
+  const nextSet = onEdit && groups.flatMap(({ entries }) => entries)
+    .find(({ entry }) => reviewWorkoutSet(entry, modes).status !== 'logged');
 
   function adjustSets(kind: SetKind, delta: -1 | 1) {
     Keyboard.dismiss();
@@ -178,6 +178,62 @@ export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onCha
   }
 
   return (
+    <View style={styles.card} pointerEvents={disabled ? 'none' : 'auto'}>
+      {onEdit && (
+        <View style={styles.inlineHeading}>
+          <View style={styles.inlineCopy}>
+            <Text accessibilityRole="header" style={styles.inlineName}>{name}</Text>
+            {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} disabled={disabled} onPress={onEdit} style={styles.edit}>
+            <Text style={styles.editText}>Edit</Text>
+          </Pressable>
+        </View>
+      )}
+      {groups.map(({ kind, entries }) => (
+        <SetCount key={kind} count={entries.length} label={kind === 'warmup' ? 'Warm-up sets' : 'Working sets'} onAdjust={(delta) => adjustSets(kind, delta)} />
+      ))}
+      {indexed.length > 0 ? (
+        <>
+          <View style={styles.setLine}>
+            <Text style={[styles.columnTitle, styles.indexColumn]}>Set</Text>
+            {showLoad && <Text style={[styles.columnTitle, styles.valueColumn]}>kg</Text>}
+            <Text style={[styles.columnTitle, styles.valueColumn]}>Reps</Text>
+            <Text style={[styles.columnTitle, styles.doneColumn]}>Done</Text>
+          </View>
+          {groups.flatMap(({ entries }) => entries.map(({ entry, index }, offset) => (
+            <SetRow
+              key={`${entry.kind}:${index}`}
+              entry={entry}
+              number={offset + 1}
+              defaultVariant={exercise.variantId}
+              variants={catalog?.variants}
+              modes={modes}
+              showLoad={showLoad}
+              highlighted={!!nextSet && nextSet.index === index}
+              onChange={(change) => onChange((current) => ({
+                ...current, sets: current.sets.map((item, slot) => slot === index ? change(item) : item),
+              }))}
+            />
+          )))}
+        </>
+      ) : <Text style={styles.detail}>Add a warm-up or working set.</Text>}
+    </View>
+  );
+}
+
+export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onChange, onRemove, onDone }: {
+  exercise: WorkoutExercise;
+  saveFailed: boolean;
+  onRetrySave: () => void;
+  onChange: (change: (exercise: WorkoutExercise) => WorkoutExercise) => void;
+  onRemove: () => void;
+  onDone: () => void;
+}) {
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const { name, detail } = workoutExerciseDetails(exercise);
+
+  return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Edit exercise" onBack={onDone} />
       <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -187,35 +243,7 @@ export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onCha
             {detail && <Text style={styles.detail}>{detail}</Text>}
           </View>
           {saveFailed && <WorkoutSaveError onRetry={onRetrySave} />}
-          <View style={styles.card}>
-            {groups.map(({ kind, entries }) => (
-              <SetCount key={kind} count={entries.length} label={kind === 'warmup' ? 'Warm-up sets' : 'Working sets'} onAdjust={(delta) => adjustSets(kind, delta)} />
-            ))}
-            {indexed.length > 0 ? (
-              <>
-                <View style={styles.setLine}>
-                  <Text style={[styles.columnTitle, styles.indexColumn]}>Set</Text>
-                  {showLoad && <Text style={[styles.columnTitle, styles.valueColumn]}>kg</Text>}
-                  <Text style={[styles.columnTitle, styles.valueColumn]}>Reps</Text>
-                  <Text style={[styles.columnTitle, styles.doneColumn]}>Done</Text>
-                </View>
-                {groups.flatMap(({ entries }) => entries.map(({ entry, index }, offset) => (
-                  <SetRow
-                    key={`${entry.kind}:${index}`}
-                    entry={entry}
-                    number={offset + 1}
-                    defaultVariant={exercise.variantId}
-                    variants={catalog?.variants}
-                    modes={modes}
-                    showLoad={showLoad}
-                    onChange={(change) => onChange((current) => ({
-                      ...current, sets: current.sets.map((item, slot) => slot === index ? change(item) : item),
-                    }))}
-                  />
-                )))}
-              </>
-            ) : <Text style={styles.detail}>Add a warm-up or working set.</Text>}
-          </View>
+          <WorkoutSetEditor exercise={exercise} onChange={onChange} />
           <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setConfirmRemoval(true); }} style={({ pressed }) => [styles.remove, pressed && styles.dimmed]}>
             <Text style={styles.removeText}>Remove exercise</Text>
           </Pressable>
@@ -238,18 +266,24 @@ export function WorkoutExerciseEditor({ exercise, saveFailed, onRetrySave, onCha
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { flex: 1 },
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 12, gap: 10 },
+  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 10, gap: 9 },
   heading: { gap: 4 },
   title: { color: colors.text, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5 },
   detail: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  card: { backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 6 },
+  card: { backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: 14, gap: 6 },
+  inlineHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 4 },
+  inlineCopy: { flex: 1, gap: 2 },
+  inlineName: { color: colors.text, fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  edit: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
+  editText: { color: colors.accent, fontSize: 12, lineHeight: 16, fontWeight: '500' },
   stepper: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
   stepperPart: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   countLabel: { flex: 1, minWidth: 90, color: colors.text, fontSize: 13, fontWeight: '500' },
   count: { minWidth: 18, textAlign: 'center', color: colors.text, fontSize: 14, fontWeight: '700' },
   counterButton: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.control, borderRadius: 10 },
   counterSign: { color: colors.accent, fontSize: 16, fontWeight: '700' },
-  setGroup: { gap: 4 },
+  setGroup: { gap: 4, borderRadius: 8, borderWidth: 1, borderColor: 'transparent' },
+  highlightedSet: { backgroundColor: colors.control, borderColor: colors.control },
   setLine: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   columnTitle: { textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.65, textTransform: 'uppercase' },
   indexColumn: { width: 34 },
@@ -258,8 +292,8 @@ const styles = StyleSheet.create({
   numberSlot: { minWidth: 34, alignItems: 'center' },
   setNumber: { color: colors.accent, fontSize: 13, fontWeight: '700' },
   input: {
-    flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 3, paddingVertical: 6,
-    borderWidth: 1, borderColor: colors.border, borderRadius: 8, color: colors.text, fontSize: 15, textAlign: 'center',
+    flex: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 3, paddingVertical: 4,
+    borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.surface, color: colors.text, fontSize: 15, textAlign: 'center',
   },
   bodyweight: { flex: 1, color: colors.muted, textAlign: 'center' },
   check: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -33,12 +34,13 @@ export function WorkoutSaveError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishFailed, onRetrySave, onBack, onDiscard, onEdit, onAdd, onFinish }: {
+export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishFailed, firstExerciseEditor, onRetrySave, onBack, onDiscard, onEdit, onAdd, onFinish }: {
   draft: WorkoutDraft;
   saving: boolean;
   saveFailed: boolean;
   finishing: boolean;
   finishFailed: boolean;
+  firstExerciseEditor?: ReactNode;
   onRetrySave: () => void;
   onBack: () => void;
   onDiscard: () => void;
@@ -47,6 +49,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
   onFinish: () => void;
 }) {
   const review = reviewWorkout(draft);
+  const firstCollapsedIndex = firstExerciseEditor ? 1 : 0;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -56,7 +59,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
         disabled={saving || finishing}
         trailingAction={{ label: 'Discard', accessibilityLabel: 'Discard workout', onPress: onDiscard, disabled: finishing }}
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={styles.title}>{workoutTitle(draft)}</Text>
           <Text style={styles.description}>Workout in progress</Text>
@@ -70,12 +73,12 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
           </View>
         )}
         <View style={styles.section}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>Exercises</Text>
-          {draft.routine && <Text style={styles.description}>Changes here apply to this workout only.</Text>}
-          {draft.exercises.length > 0 ? (
+          {firstExerciseEditor}
+          {draft.exercises.length > firstCollapsedIndex && (
             <View style={styles.list}>
               {draft.exercises.map((entry, index) => {
-                const { name, detail } = workoutExerciseDetails(entry);
+                if (index < firstCollapsedIndex) return null;
+                const { name, catalog, variantName, detail } = workoutExerciseDetails(entry);
                 const working = entry.sets.filter(({ kind }) => kind === 'working').length;
                 const { logged, incomplete } = review.exercises[index];
                 const label = entry.variantId ? `${name}, ${detail}` : name;
@@ -91,16 +94,18 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
                     <View style={styles.rowText}>
                       <Text style={styles.exercise}>{name}</Text>
                       <Text style={styles.rowDetail}>
-                        {detail ? `${detail} · ` : ''}{working} working {working === 1 ? 'set' : 'sets'}
+                        {working} working {working === 1 ? 'set' : 'sets'}
+                        {catalog ? ` · ${equipmentLabels[catalog.equipment]}` : ''}{variantName ? ` · ${variantName}` : ''}
                         {logged ? ` · ${logged} logged` : ''}{incomplete ? ` · ${incomplete} incomplete` : ''}
                       </Text>
                     </View>
-                    <Text style={styles.link}>Edit</Text>
+                    <Text style={styles.link}>›</Text>
                   </Pressable>
                 );
               })}
             </View>
-          ) : <Text style={styles.description}>No exercises added yet.</Text>}
+          )}
+          {draft.exercises.length === 0 && <Text style={styles.description}>No exercises added yet.</Text>}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add exercise"
@@ -155,12 +160,11 @@ export function WorkoutLoadStatus({ status, onBack, onRetry }: {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 12, gap: 16 },
-  heading: { gap: 4 },
-  title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1 },
+  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 10, gap: 9 },
+  heading: { gap: 2 },
+  title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
   description: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  section: { gap: 12 },
-  sectionTitle: { color: colors.text, fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  section: { gap: 9 },
   list: { gap: 8 },
   row: {
     minHeight: 54, flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8,
