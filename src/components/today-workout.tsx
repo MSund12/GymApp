@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -124,7 +124,13 @@ function WorkoutDayContent({ day, onResume, ...startActions }: StartActions & {
         name={workoutTitle(first)}
         badge="Saved"
         detail={`${workoutDetail(first, 'saved')} · ${workoutDurationLabel(first)}`}
-      />
+      >
+        <PrimaryAction
+          label="View workout"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/workout-summary', params: { workoutId: first.id } })}
+        />
+      </WorkoutCard>
     );
   }
 
@@ -208,10 +214,19 @@ function RoutineStartRow({ routine, starting, pending, onStart }: {
 }
 
 function SavedWorkoutRow({ workout }: { workout: WorkoutRecord }) {
+  const name = workoutTitle(workout);
+  const detail = `Saved · ${workoutDetail(workout, 'saved')}`;
   return (
-    <View style={[styles.row, styles.compactRow]}>
-      <WorkoutRowDetails name={workoutTitle(workout)} detail={`Saved · ${workoutDetail(workout, 'saved')}`} />
-    </View>
+    <Link href={{ pathname: '/workout-summary', params: { workoutId: workout.id } }} push asChild>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`View ${name}, ${detail}`}
+        style={({ pressed }) => [styles.row, styles.compactRow, pressed && styles.dimmed]}
+      >
+        <WorkoutRowDetails name={name} detail={detail} />
+        <Text style={styles.link}>View</Text>
+      </Pressable>
+    </Link>
   );
 }
 

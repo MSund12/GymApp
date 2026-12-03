@@ -1,14 +1,15 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { workoutExerciseDetails } from '@/components/active-workout-log';
 import { PrimaryAction, PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
-import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutRecord } from '@/data/workout';
+import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from '@/data/workout';
 import { getWorkout } from '@/data/workout-storage';
+import { workoutLoadModes } from '@/data/workout-validation';
 import { formatDate } from '@/utils/weight';
 
 type LoadState = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; workout: WorkoutRecord };
@@ -22,22 +23,101 @@ function countLabel(count: number, label: string) {
   return `${count} ${label}${count === 1 ? '' : 's'}`;
 }
 
-function SummaryRow({ name, detail }: { name: string; detail: string }) {
-  return (
-    <View style={styles.row}>
+function SummaryRow({ name, detail, href }: { name: string; detail: string; href?: Href }) {
+  const copy = (
+    <View style={styles.rowCopy}>
       <Text style={styles.rowName}>{name}</Text>
       <Text style={styles.rowDetail}>{detail}</Text>
     </View>
+  );
+  if (!href) return <View style={styles.row}>{copy}</View>;
+
+  return (
+    <Link href={href} push asChild>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`View saved routine plan, ${name}, ${detail}`}
+        style={({ pressed }) => [styles.row, styles.actionRow, pressed && styles.pressed]}
+      >
+        {copy}
+        <Text style={styles.link}>View</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+function setPerformance(set: WorkoutSet, bodyweightByDefault: boolean) {
+  const { load } = set;
+  const reps = set.reps === undefined ? 'Reps not recorded' : countLabel(set.reps, 'rep');
+  if (load?.mode === 'bodyweight' || (!load && bodyweightByDefault)) return `Bodyweight · ${reps}`;
+  if (!load || load.kilograms === undefined) return reps;
+  if (load.mode === 'assisted') return `${load.kilograms} kg assistance · ${reps}`;
+  if (load.mode === 'added-weight') return `${load.kilograms} kg added · ${reps}`;
+  return set.reps === undefined ? `${load.kilograms} kg · ${reps}` : `${load.kilograms} kg × ${set.reps}`;
+}
+
+function LoggedExercise({ exercise, working, warmup }: { exercise: WorkoutExercise; working: number; warmup: number }) {
+  const { name, catalog } = workoutExerciseDetails(exercise);
+  const bodyweightByDefault = workoutLoadModes(catalog)[0] === 'bodyweight';
+  const totals = [
+    working > 0 && countLabel(working, 'working set'),
+    warmup > 0 && countLabel(warmup, 'warm-up set'),
+  ].filter(Boolean).join(' · ');
+  const setNumbers = { working: 0, warmup: 0 };
+
+  return (
+    <View style={styles.row}>
+      <Text accessibilityRole="header" style={styles.rowName}>{name}</Text>
+      <Text style={styles.rowDetail}>{totals}</Text>
+      {exercise.sets.map((set, index) => {
+        const number = ++setNumbers[set.kind];
+        const variantId = set.variantId ?? exercise.variantId;
+        const variant = catalog?.variants?.find(({ id }) => id === variantId)?.label ?? variantId;
+        const performance = setPerformance(set, bodyweightByDefault);
+        return (
+          <View key={index} style={styles.set}>
+            <Text style={styles.setLabel}>{set.kind === 'warmup' ? 'Warm-up set' : 'Working set'} {number}</Text>
+            <Text style={styles.setDetail}>{variant ? `${variant} · ${performance}` : performance}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function SavedRoutinePlan({ routine, routineId }: { routine: WorkoutRoutineSnapshot; routineId: string | null }) {
+  return (
+    <>
+      <View style={styles.planHeading}>
+        <Text accessibilityRole="header" style={styles.planTitle}>{routine.name}</Text>
+        <Text style={styles.planDescription}>Exercises and set targets saved with this workout.</Text>
+      </View>
+      <View style={styles.section}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Planned exercises</Text>
+        {routine.exercises.map((exercise, index) => {
+          const { name, variantName } = workoutExerciseDetails(exercise);
+          const targets = countLabel(exercise.targetWorkingSets, 'planned working set');
+          return <SummaryRow key={index} name={name} detail={variantName ? `${variantName} · ${targets}` : targets} />;
+        })}
+      </View>
+      {routineId && (
+        <PrimaryAction
+          label="View sessions from this routine"
+          variant="secondary"
+          onPress={() => router.dismissTo({ pathname: '/workout-history', params: { view: 'sessions', filter: `routine:${routineId}` } })}
+        />
+      )}
+    </>
   );
 }
 
 function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
   const { routine } = workout;
   const routineName = workoutRoutineId(workout) ? routine?.name : undefined;
-  const exercises = workout.exercises.map((exercise) => ({
-    name: workoutExerciseDetails(exercise).name,
-    ...countWorkoutSets(exercise.sets, true),
-  })).filter(({ working, warmup }) => working + warmup > 0);
+  const exercises = workout.exercises.flatMap((exercise) => {
+    const sets = exercise.sets.filter((set) => set.logged);
+    return sets.length ? [{ exercise: { ...exercise, sets }, ...countWorkoutSets(sets) }] : [];
+  });
   const totals = exercises.reduce((total, exercise) => ({
     working: total.working + exercise.working,
     warmup: total.warmup + exercise.warmup,
@@ -72,20 +152,14 @@ function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
         {routine && <Text accessibilityRole="header" style={styles.sectionTitle}>Routine</Text>}
         <SummaryRow
           name={routineName ?? 'No routine'}
-          detail={routineName !== undefined ? 'Routine used' : routine ? `Started from ${routine.name}` : 'Started as an empty workout'}
+          detail={routineName !== undefined ? 'Routine used' : routine ? 'Original routine deleted' : 'Started as an empty workout'}
+          href={routine ? { pathname: '/workout-summary', params: { workoutId: workout.id, view: 'routine' } } : undefined}
         />
       </View>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>Exercises</Text>
-        {exercises.map(({ name, working, warmup }, index) => (
-          <SummaryRow
-            key={index}
-            name={name}
-            detail={[
-              working > 0 && countLabel(working, 'working set'),
-              warmup > 0 && countLabel(warmup, 'warm-up set'),
-            ].filter(Boolean).join(' · ')}
-          />
+        {exercises.map(({ exercise, working, warmup }, index) => (
+          <LoggedExercise key={index} exercise={exercise} working={working} warmup={warmup} />
         ))}
         {exercises.length === 0 && <Text style={styles.rowDetail}>No logged exercises.</Text>}
       </View>
@@ -93,7 +167,7 @@ function WorkoutDetails({ workout }: { workout: WorkoutRecord }) {
   );
 }
 
-function WorkoutSummary({ workoutId }: { workoutId?: string }) {
+function WorkoutSummary({ workoutId, showRoutine }: { workoutId?: string; showRoutine: boolean }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -106,12 +180,20 @@ function WorkoutSummary({ workoutId }: { workoutId?: string }) {
     return () => { active = false; };
   }, [attempt, workoutId]);
 
-  const routineWorkout = state.status === 'ready' && !!state.workout.routine;
+  const workout = state.status === 'ready' ? state.workout : undefined;
+  const showPlan = showRoutine && (!workout || !!workout.routine);
+  const title = showPlan ? 'Routine used' : workout?.routine ? 'Workout details' : 'Workout summary';
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <ScreenHeader title={routineWorkout ? 'Workout details' : 'Workout summary'} onBack={close} />
-      <ScrollView style={styles.screen} contentContainerStyle={[styles.content, !routineWorkout && styles.quickContent]}>
-        {state.status === 'ready' && <WorkoutDetails workout={state.workout} />}
+      <ScreenHeader title={title} onBack={() => {
+        if (showPlan && workoutId && !router.canGoBack()) {
+          router.replace({ pathname: '/workout-summary', params: { workoutId } });
+        } else close();
+      }} />
+      <ScrollView style={styles.screen} contentContainerStyle={[styles.content, !showPlan && !workout?.routine && styles.quickContent]}>
+        {workout && (showPlan && workout.routine ? (
+          <SavedRoutinePlan routine={workout.routine} routineId={workoutRoutineId(workout)} />
+        ) : <WorkoutDetails workout={workout} />)}
         {state.status === 'loading' && <ActivityIndicator accessibilityLabel="Loading workout" color={colors.accent} />}
         {state.status === 'missing' && <Text accessibilityRole="alert" style={styles.rowDetail}>This saved workout is no longer available.</Text>}
         {state.status === 'error' && (
@@ -124,14 +206,15 @@ function WorkoutSummary({ workoutId }: { workoutId?: string }) {
           </View>
         )}
       </ScrollView>
-      <PrimaryActionFooter label="Done" onPress={close} />
+      {!showPlan && <PrimaryActionFooter label="Done" onPress={close} />}
     </SafeAreaView>
   );
 }
 
 export default function WorkoutSummaryScreen() {
-  const { workoutId } = useLocalSearchParams<{ workoutId?: string }>();
-  return <WorkoutSummary key={workoutId} workoutId={workoutId} />;
+  const { workoutId, view } = useLocalSearchParams<{ workoutId?: string; view?: string }>();
+  const id = typeof workoutId === 'string' ? workoutId : undefined;
+  return <WorkoutSummary key={id} workoutId={id} showRoutine={view === 'routine'} />;
 }
 
 const styles = StyleSheet.create({
@@ -154,9 +237,19 @@ const styles = StyleSheet.create({
   metricLabel: { color: colors.onBlue, fontSize: 12, lineHeight: 17 },
   section: { gap: 8 },
   sectionTitle: { color: colors.text, fontSize: 19, lineHeight: 24, fontWeight: '700' },
+  planHeading: { gap: 4 },
+  planTitle: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.3 },
+  planDescription: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   row: { minHeight: 54, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 3 },
+  rowCopy: { gap: 3, flexShrink: 1 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowName: { color: colors.text, fontSize: 15, lineHeight: 19, fontWeight: '500' },
   rowDetail: { color: colors.muted, fontSize: 12, lineHeight: 15 },
+  link: { color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '500' },
+  pressed: { opacity: 0.75 },
+  set: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', borderTopColor: colors.border, borderTopWidth: 1, paddingTop: 6, marginTop: 4 },
+  setLabel: { color: colors.text, fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  setDetail: { color: colors.muted, fontSize: 12, lineHeight: 16, flexShrink: 1 },
   errorCard: { backgroundColor: colors.errorSurface, borderRadius: 12, padding: 12, gap: 8 },
   errorText: { color: colors.error, fontSize: 14, lineHeight: 20 },
 });

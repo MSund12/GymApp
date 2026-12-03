@@ -4,18 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
-import { equipmentLabels, exerciseCatalog, muscleGroupLabels, muscles } from '@/data/exercise-catalog';
-import { workoutTitle, type WorkoutDraft, type WorkoutExercise } from '@/data/workout';
+import { equipmentLabels, exerciseCatalog, muscleGroupLabels, muscles, type ExerciseSelection } from '@/data/exercise-catalog';
+import { workoutTitle, type WorkoutDraft } from '@/data/workout';
 import { reviewWorkout } from '@/data/workout-validation';
 
-export function workoutExerciseDetails(entry: WorkoutExercise) {
+export function workoutExerciseDetails(entry: ExerciseSelection) {
   const catalog = exerciseCatalog.find(({ id }) => id === entry.exerciseId);
   const variant = catalog?.variants?.find(({ id }) => id === entry.variantId);
+  const variantName = variant?.label ?? entry.variantId;
   const group = catalog && (catalog.group ?? muscles[catalog.primaryMuscles[0]].group);
   return {
     catalog,
     name: catalog?.name ?? entry.exerciseId,
-    detail: [catalog && equipmentLabels[catalog.equipment], group && muscleGroupLabels[group], variant?.label ?? entry.variantId]
+    variantName,
+    detail: [catalog && equipmentLabels[catalog.equipment], group && muscleGroupLabels[group], variantName]
       .filter(Boolean).join(' · '),
   };
 }
