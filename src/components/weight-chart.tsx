@@ -8,16 +8,16 @@ import { chartSeries, formatDate, type WeightEntry, type WeightUnit } from '@/ut
 type Props = {
   entries: WeightEntry[];
   unit: WeightUnit;
-  through: string;
 };
 
 const ticks = [0, 0.5, 1];
 const trendColor = '#96B7FF';
 const gridColor = '#49649F';
+const dateLabelGap = 60;
 
-export function WeightChart({ entries, unit, through }: Props) {
+export function WeightChart({ entries, unit }: Props) {
   const [width, setWidth] = useState(0);
-  const series = chartSeries(entries, unit, through);
+  const series = chartSeries(entries, unit);
   if (!series) return null;
 
   const height = 128;
@@ -35,12 +35,14 @@ export function WeightChart({ entries, unit, through }: Props) {
   const last = points[points.length - 1];
   const line = points.map(({ x, y }) => `${x},${y}`).join(' ');
   const markers = points.length > 36 ? [last] : points;
-  const showLatestDate = last.x >= left + plotWidth * 0.75;
-  const finalLabelX = showLatestDate ? last.x : right;
+  const center = left + plotWidth / 2;
+  const middle = points.reduce((closest, point) => (
+    Math.abs(point.x - center) < Math.abs(closest.x - center) ? point : closest
+  ));
   const dates = [
-    { date: series.startDate, x: left, anchor: 'start' },
-    { date: series.middleDate, x: left + plotWidth / 2, anchor: 'middle' },
-    { date: showLatestDate ? last.date : series.endDate, x: finalLabelX, anchor: finalLabelX > width - 26 ? 'end' : 'middle' },
+    { ...first, anchor: 'start' },
+    { ...middle, anchor: 'middle' },
+    { ...last, anchor: 'end' },
   ] as const;
 
   return (
@@ -104,7 +106,9 @@ export function WeightChart({ entries, unit, through }: Props) {
               strokeWidth={1.2}
             />
           ))}
-          {dates.filter((_, index) => index !== 1 || plotWidth >= 120).map(({ date, x, anchor }) => (
+          {dates.filter(({ x, anchor }) => (
+            anchor !== 'middle' || (x - left >= dateLabelGap && right - x >= dateLabelGap)
+          )).map(({ date, x, anchor }) => (
             <SvgText
               key={date}
               x={x}

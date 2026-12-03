@@ -77,9 +77,14 @@ export function readWeightData(raw: string | null): WeightData {
   return { unit: data.unit, entries: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)) };
 }
 
-export function chartSeries(entries: WeightEntry[], unit: WeightUnit, through: string) {
+export function chartSeries(entries: WeightEntry[], unit: WeightUnit) {
   if (entries.length < 2) return null;
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  // Use whole calendar days so daylight saving time does not shift the points.
+  const start = Date.parse(sorted[0].date);
+  const duration = Date.parse(sorted[sorted.length - 1].date) - start;
+  if (duration === 0) return null;
+
   const values = sorted.map((entry) => displayWeight(entry.kilograms, unit));
   let lowest = values[0];
   let highest = values[0];
@@ -93,17 +98,9 @@ export function chartSeries(entries: WeightEntry[], unit: WeightUnit, through: s
   )) ?? 20 * magnitude;
   const min = Math.floor(lowest / step) * step;
   const max = min + step * 2;
-  // Use whole calendar days so daylight saving time does not shift the points.
-  const today = Date.parse(through);
-  const start = Math.min(Date.parse(sorted[0].date), today - FOUR_WEEKS_MS);
-  const end = Math.max(Date.parse(sorted[sorted.length - 1].date), today);
-  const duration = end - start;
   return {
     min,
     max,
-    startDate: dateKeyFromTimestamp(start),
-    middleDate: dateKeyFromTimestamp(start + duration / 2),
-    endDate: dateKeyFromTimestamp(end),
     points: sorted.map((entry, index) => ({
       date: entry.date,
       x: (Date.parse(entry.date) - start) / duration,

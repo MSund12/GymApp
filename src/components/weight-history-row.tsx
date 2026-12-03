@@ -16,7 +16,7 @@ export function WeightHistoryRow({ entry, unit, onEdit, recent = false }: Props)
   const copy = (
     <View style={styles.copy}>
       <Text selectable={!recent} style={styles.date}>{formatWeightDate(entry.date)}</Text>
-      <Text selectable={!recent} style={styles.detail}>{recent ? 'Weigh-in' : weight}</Text>
+      {!recent && <Text selectable style={styles.detail}>{weight}</Text>}
     </View>
   );
 

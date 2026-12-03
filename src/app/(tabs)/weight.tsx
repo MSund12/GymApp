@@ -47,7 +47,7 @@ export default function WeightScreen() {
                   {change && <Text style={styles.badge}>{change}</Text>}
                 </View>
                 {history.entries.length > 1 ? (
-                  date && <WeightChart entries={history.entries} unit={history.unit} through={date} />
+                  <WeightChart entries={history.entries} unit={history.unit} />
                 ) : <Text style={weightStyles.muted}>Log another weigh-in to see your trend.</Text>}
               </View>
             ) : (
