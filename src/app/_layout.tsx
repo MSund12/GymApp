@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
@@ -38,6 +39,9 @@ export default function RootLayout() {
           <Stack.Screen name="workout-summary" options={{ headerShown: false }} />
           <Stack.Screen name="weigh-in" options={{ headerShown: false }} />
           <Stack.Screen name="weight/history" options={{ headerShown: false }} />
+          <Stack.Protected guard={Platform.OS !== 'web'}>
+            <Stack.Screen name="choose-lift" options={{ headerShown: false }} />
+          </Stack.Protected>
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>
