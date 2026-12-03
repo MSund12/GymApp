@@ -31,13 +31,22 @@ function RoutineCard({ routine, starting, onStart }: { routine: Routine; startin
           accessibilityLabel={`Start ${routine.name}`}
           disabled={starting}
           onPress={onStart}
-          style={({ pressed }) => [styles.edit, styles.start, (pressed || starting) && styles.pressed]}
+          style={({ pressed }) => [styles.routineAction, styles.start, (pressed || starting) && styles.pressed]}
         >
           <Text style={styles.createButtonText}>Start</Text>
         </Pressable>
         <Link href={{ pathname: '/routine-editor', params: { routineId: routine.id } }} push asChild>
-          <Pressable accessibilityLabel={`Edit ${routine.name}`} style={styles.edit}>
+          <Pressable accessibilityLabel={`Edit ${routine.name}`} style={styles.routineAction}>
             <Text style={styles.createButtonText}>Edit</Text>
+          </Pressable>
+        </Link>
+        <Link href={{ pathname: '/workout-history', params: { filter: `routine:${routine.id}` } }} asChild>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`History for ${routine.name}`}
+            style={({ pressed }) => [styles.routineAction, styles.historyAction, pressed && styles.pressed]}
+          >
+            <Text style={styles.createButtonText}>History</Text>
           </Pressable>
         </Link>
       </View>
@@ -195,11 +204,12 @@ const styles = StyleSheet.create({
   routineDetail: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   schedule: { color: colors.muted, fontSize: 12, lineHeight: 16 },
   routineActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  edit: {
+  routineAction: {
     alignSelf: 'flex-start', minWidth: 72, minHeight: 44, marginTop: 2,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6,
     borderWidth: 1, borderColor: colors.border, borderRadius: 12,
   },
+  historyAction: { minWidth: 80 },
   start: { backgroundColor: colors.control, borderColor: colors.control },
   separator: { height: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },

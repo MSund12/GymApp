@@ -1,4 +1,4 @@
-import { Link, useFocusEffect } from 'expo-router';
+import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,12 +6,43 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryAction } from '@/components/primary-action';
 import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { colors } from '@/constants/theme';
+import type { Routine } from '@/data/routine';
+import { listRoutines } from '@/data/routine-storage';
 import { workoutDurationLabel, workoutTitle, type WorkoutRecord } from '@/data/workout';
 import { listWorkouts } from '@/data/workout-storage';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
 import { formatDate } from '@/utils/weight';
 
-type HistoryState = { status: 'loading' | 'error' } | { status: 'ready'; workouts: WorkoutRecord[] };
+type HistoryState =
+  | { status: 'loading' | 'error' }
+  | { status: 'ready'; workouts: WorkoutRecord[]; routines: Routine[] };
+
+function RoutineFilters({ routines, selected }: { routines: Routine[]; selected: string }) {
+  const choices = [
+    { value: 'all', label: 'All' },
+    ...routines.map(({ id, name }) => ({ value: `routine:${id}`, label: name })),
+    { value: 'no-routine', label: 'No routine' },
+  ];
+
+  return (
+    <View style={styles.filters}>
+      <Text accessibilityRole="header" style={styles.filterLabel}>Routine</Text>
+      <View style={styles.filterChoices}>
+        {choices.map(({ value, label }) => (
+          <Pressable
+            key={value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: selected === value }}
+            onPress={() => router.setParams({ filter: value })}
+            style={({ pressed }) => [styles.filter, selected === value && styles.selectedFilter, pressed && styles.pressed]}
+          >
+            <Text style={[styles.filterText, selected === value && styles.selectedFilterText]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 function SessionRow({ workout }: { workout: WorkoutRecord }) {
   const title = workoutTitle(workout);
@@ -36,14 +67,15 @@ function SessionRow({ workout }: { workout: WorkoutRecord }) {
 }
 
 export default function WorkoutHistoryScreen() {
+  const { filter = 'all' } = useLocalSearchParams<{ filter?: string }>();
   const [state, setState] = useState<HistoryState>({ status: 'loading' });
   const latestRequest = useRef(0);
   const { starting, startError, chooseFirstExercise, resumePrompt, openWorkout, closeResumePrompt } = useWorkoutStart();
 
   const loadWorkouts = useCallback(() => {
     const request = ++latestRequest.current;
-    void listWorkouts().then((workouts) => {
-      if (request === latestRequest.current) setState({ status: 'ready', workouts });
+    void Promise.all([listWorkouts(), listRoutines()]).then(([workouts, routines]) => {
+      if (request === latestRequest.current) setState({ status: 'ready', workouts, routines });
     }, () => {
       if (request === latestRequest.current) setState({ status: 'error' });
     });
@@ -54,7 +86,14 @@ export default function WorkoutHistoryScreen() {
     return () => { latestRequest.current += 1; };
   }, [loadWorkouts]));
 
-  const workouts = state.status === 'ready' ? state.workouts : [];
+  const savedWorkouts = state.status === 'ready' ? state.workouts : [];
+  const routines = state.status === 'ready' ? state.routines : [];
+  const selectedRoutine = routines.find(({ id }) => filter === `routine:${id}`);
+  const noRoutine = filter === 'no-routine';
+  const selectedFilter = selectedRoutine || noRoutine ? filter : 'all';
+  const workouts = selectedRoutine || noRoutine
+    ? savedWorkouts.filter(({ routine }) => noRoutine ? !routine : routine?.id === selectedRoutine?.id)
+    : savedWorkouts;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -62,7 +101,14 @@ export default function WorkoutHistoryScreen() {
         contentContainerStyle={styles.content}
         data={workouts}
         keyExtractor={(workout) => workout.id}
-        ListHeaderComponent={<Text accessibilityRole="header" style={styles.title}>History</Text>}
+        ListHeaderComponent={(
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.title}>History</Text>
+            {state.status === 'ready' && (routines.length > 0 || savedWorkouts.length > 0 || noRoutine) && (
+              <RoutineFilters routines={routines} selected={selectedFilter} />
+            )}
+          </View>
+        )}
         renderItem={({ item, index }) => {
           const firstOfMonth = item.localDate.slice(0, 7) !== workouts[index - 1]?.localDate.slice(0, 7);
           return (
@@ -87,6 +133,10 @@ export default function WorkoutHistoryScreen() {
                 loadWorkouts();
               }} />
             </View>
+          ) : selectedFilter !== 'all' ? (
+            <View style={styles.card}>
+              <Text style={styles.cardDetail}>No workouts match this filter.</Text>
+            </View>
           ) : (
             <View style={styles.card}>
               <View style={styles.cardHeading}>
@@ -107,7 +157,18 @@ export default function WorkoutHistoryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 18, paddingBottom: 12 },
+  heading: { gap: 17 },
   title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.3 },
+  filters: { gap: 6 },
+  filterLabel: { color: colors.muted, fontSize: 13, lineHeight: 18, fontWeight: '500' },
+  filterChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  filter: {
+    minHeight: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 11,
+    paddingVertical: 6, borderRadius: 12, backgroundColor: colors.control,
+  },
+  filterText: { color: colors.muted, fontSize: 13, lineHeight: 17, fontWeight: '500' },
+  selectedFilter: { backgroundColor: colors.primary },
+  selectedFilterText: { color: colors.onAccent },
   monthStart: { marginTop: 17, gap: 8 },
   month: { color: colors.text, fontSize: 19, lineHeight: 24, fontWeight: '700' },
   nextRow: { marginTop: 8 },
