@@ -10,6 +10,7 @@ const icons: Record<string, { source: number; width: number; height: number }> =
   index: { source: require('../../assets/home-tab.svg'), width: 15.075, height: 16.575 },
   weight: { source: require('../../assets/weighing-scale.png'), width: 16, height: 16 },
   workouts: { source: require('../../assets/workouts-tab.png'), width: 17, height: 16 },
+  'workout-history': { source: require('../../assets/calendar/calendar.svg'), width: 15.5, height: 17 },
 };
 
 export function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {

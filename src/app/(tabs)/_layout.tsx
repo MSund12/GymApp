@@ -8,6 +8,7 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="weight" options={{ title: 'Weight' }} />
       <Tabs.Screen name="workouts" options={{ title: 'Workouts' }} />
+      <Tabs.Screen name="workout-history" options={{ title: 'History' }} />
     </Tabs>
   );
 }
