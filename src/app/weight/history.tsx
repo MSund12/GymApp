@@ -1,18 +1,22 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ActionDialog } from '@/components/action-dialog';
 import { ImportWeightsButton } from '@/components/import-weights-button';
 import { ScreenHeader } from '@/components/screen-header';
 import { WeightHistoryRow } from '@/components/weight-history-row';
 import { WeightActionFooter, WeightStorageError, weightStyles } from '@/components/weight-ui';
 import { useWeightHistory } from '@/hooks/use-weight-history';
-import { formatDate } from '@/utils/weight';
+import { formatDate, formatWeight } from '@/utils/weight';
 
 export default function WeightHistoryScreen() {
   const history = useWeightHistory();
+  const [deletion, setDeletion] = useState<{ date: string; failed?: boolean }>();
   const entries = [...history.entries].reverse();
   const currentMonth = entries[0] && formatDate(entries[0].date, { month: 'long', year: 'numeric' });
+  const selectedEntry = deletion && history.entries.find(({ date }) => date === deletion.date);
 
   return (
     <SafeAreaView style={weightStyles.screen} edges={['top', 'left', 'right']}>
@@ -25,7 +29,7 @@ export default function WeightHistoryScreen() {
           <View style={styles.header}>
             <View style={styles.heading}>
               <Text accessibilityRole="header" style={weightStyles.title}>Weight history</Text>
-              <Text style={[weightStyles.muted, styles.subtitle]}>Browse and edit your saved weigh-ins.</Text>
+              <Text style={[weightStyles.muted, styles.subtitle]}>Browse and manage your saved weigh-ins.</Text>
             </View>
             <ImportWeightsButton heading={currentMonth} />
             <WeightStorageError message={history.error} retry={!history.ready ? history.reload : undefined} />
@@ -48,11 +52,26 @@ export default function WeightHistoryScreen() {
               entry={item}
               unit={history.unit}
               onEdit={() => router.dismissTo({ pathname: '/weight', params: { editDate: item.date, editRequest: String(Date.now()) } })}
+              onDelete={() => setDeletion({ date: item.date })}
             />
           </View>
         )}
       />
       <WeightActionFooter label="Log weight" onPress={() => router.push('/weigh-in')} disabled={!history.ready} />
+      {selectedEntry && (
+        <ActionDialog
+          title="Delete weigh-in?"
+          name={`${formatDate(selectedEntry.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · ${formatWeight(selectedEntry.kilograms, history.unit)} ${history.unit}`}
+          message="This weigh-in will be removed from your weight history."
+          action="Delete weigh-in"
+          error={deletion?.failed ? 'Couldn’t delete this weigh-in. Please try again.' : undefined}
+          onCancel={() => setDeletion(undefined)}
+          onConfirm={() => {
+            if (history.removeEntry(selectedEntry.date)) setDeletion(undefined);
+            else setDeletion({ date: selectedEntry.date, failed: true });
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }

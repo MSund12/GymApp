@@ -3,9 +3,10 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { PrimaryAction } from '@/components/primary-action';
 import { colors } from '@/constants/theme';
 
-export function ActionDialog({ title, name, message, action, onConfirm, onCancel, cancelLabel = 'Cancel', busy, error }: {
+export function ActionDialog({ title, name, detail, message, action, onConfirm, onCancel, cancelLabel = 'Cancel', busy, error }: {
   title: string;
   name?: string;
+  detail?: string;
   message: string;
   action: string;
   onConfirm: () => void;
@@ -19,9 +20,14 @@ export function ActionDialog({ title, name, message, action, onConfirm, onCancel
       <View style={styles.scrim}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled">
           <View accessibilityViewIsModal role="dialog" accessibilityLabel={title} style={styles.card}>
-            <View style={styles.copy}>
+            <View style={[styles.copy, detail && styles.detailedCopy]}>
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-              {name && <Text style={styles.name}>{name}</Text>}
+              {(name || detail) && (
+                <View style={styles.subject}>
+                  {name && <Text style={styles.name}>{name}</Text>}
+                  {detail && <Text style={styles.description}>{detail}</Text>}
+                </View>
+              )}
               <Text style={styles.description}>{message}</Text>
               {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
             </View>
@@ -53,6 +59,8 @@ const styles = StyleSheet.create({
     borderRadius: 20, borderWidth: 1, borderColor: colors.border,
   },
   copy: { gap: 6 },
+  detailedCopy: { gap: 8 },
+  subject: { gap: 2 },
   title: { color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: '700' },
   name: { color: colors.text, fontSize: 16, lineHeight: 21, fontWeight: '700' },
   description: { color: colors.muted, fontSize: 14, lineHeight: 20 },

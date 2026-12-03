@@ -260,6 +260,14 @@ export async function getWorkout(id: WorkoutRecord['id']): Promise<WorkoutRecord
   return row ? readWorkout(row) : null;
 }
 
+export function deleteWorkout(id: WorkoutRecord['id']): Promise<void> {
+  return queueWorkoutWrite(id, async () => {
+    const database = await getGymDatabase();
+    // The logged sets are stored in the saved row, so one statement removes them together.
+    await database.runAsync('DELETE FROM workouts WHERE id = ? AND finished_at IS NOT NULL', id);
+  });
+}
+
 export async function listWorkoutsOn(localDate: WorkoutRecord['localDate']): Promise<WorkoutRecord[]> {
   const database = await getGymDatabase();
   const rows = await database.getAllAsync<WorkoutRow>(

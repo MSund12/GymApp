@@ -1,18 +1,20 @@
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { workoutExerciseDetails } from '@/components/active-workout-log';
+import { ActionDialog } from '@/components/action-dialog';
 import { PrimaryAction, PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
 import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from '@/data/workout';
-import { getWorkout } from '@/data/workout-storage';
+import { deleteWorkout, getWorkout } from '@/data/workout-storage';
 import { workoutLoadModes } from '@/data/workout-validation';
 import { formatDate } from '@/utils/weight';
 
 type LoadState = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; workout: WorkoutRecord };
+type DeleteStatus = 'closed' | 'confirm' | 'deleting' | 'error';
 
 function close() {
   if (router.canGoBack()) router.back();
@@ -176,9 +178,16 @@ function WorkoutDetails({ workout, justSaved }: { workout: WorkoutRecord; justSa
   );
 }
 
-function WorkoutSummary({ workoutId, showRoutine, justSaved }: { workoutId?: string; showRoutine: boolean; justSaved: boolean }) {
+function WorkoutSummary({ workoutId, showRoutine, justSaved, historyHref }: {
+  workoutId?: string;
+  showRoutine: boolean;
+  justSaved: boolean;
+  historyHref: Href;
+}) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [deleteStatus, setDeleteStatus] = useState<DeleteStatus>('closed');
+  const deleteInFlight = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -192,13 +201,37 @@ function WorkoutSummary({ workoutId, showRoutine, justSaved }: { workoutId?: str
   const workout = state.status === 'ready' ? state.workout : undefined;
   const showPlan = showRoutine && (!workout || !!workout.routine);
   const title = showPlan ? 'Routine used' : workout?.routine ? 'Workout details' : 'Workout summary';
+  const deleting = deleteStatus === 'deleting';
+
+  async function confirmDelete() {
+    if (!workout || deleteInFlight.current) return;
+    deleteInFlight.current = true;
+    setDeleteStatus('deleting');
+    try {
+      await deleteWorkout(workout.id);
+    } catch {
+      deleteInFlight.current = false;
+      setDeleteStatus('error');
+      return;
+    }
+    router.dismissTo(historyHref);
+  }
+
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <ScreenHeader title={title} onBack={() => {
-        if (showPlan && workoutId && !router.canGoBack()) {
-          router.replace({ pathname: '/workout-summary', params: { workoutId } });
-        } else close();
-      }} />
+      <ScreenHeader
+        title={title}
+        disabled={deleting}
+        trailingAction={workout && !showPlan ? {
+          label: 'Delete', accessibilityLabel: 'Delete workout', destructive: true, disabled: deleting,
+          onPress: () => setDeleteStatus('confirm'),
+        } : undefined}
+        onBack={() => {
+          if (showPlan && workoutId && !router.canGoBack()) {
+            router.replace({ pathname: '/workout-summary', params: { workoutId } });
+          } else close();
+        }}
+      />
       <ScrollView style={styles.screen} contentContainerStyle={[styles.content, !showPlan && !workout?.routine && styles.quickContent]}>
         {workout && (showPlan && workout.routine ? (
           <SavedRoutinePlan routine={workout.routine} routineId={workoutRoutineId(workout)} />
@@ -215,15 +248,41 @@ function WorkoutSummary({ workoutId, showRoutine, justSaved }: { workoutId?: str
           </View>
         )}
       </ScrollView>
-      {!showPlan && <PrimaryActionFooter label="Done" onPress={close} />}
+      {!showPlan && <PrimaryActionFooter label="Done" onPress={close} disabled={deleting} />}
+      {workout && deleteStatus !== 'closed' && (
+        <ActionDialog
+          title="Delete workout?"
+          name={workoutTitle(workout)}
+          detail={formatDate(workout.localDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+          message="This will permanently delete the workout and its logged sets."
+          action="Delete workout"
+          busy={deleting}
+          error={deleteStatus === 'error' ? 'Couldn’t delete this workout. Please try again.' : undefined}
+          onCancel={() => {
+            if (!deleteInFlight.current) setDeleteStatus('closed');
+          }}
+          onConfirm={() => void confirmDelete()}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
 export default function WorkoutSummaryScreen() {
-  const { workoutId, view, saved } = useLocalSearchParams<{ workoutId?: string; view?: string; saved?: string }>();
+  const { workoutId, view, saved, historyView, historyFilter, historyDate } = useLocalSearchParams<{
+    workoutId?: string; view?: string; saved?: string; historyView?: string; historyFilter?: string; historyDate?: string;
+  }>();
   const id = typeof workoutId === 'string' ? workoutId : undefined;
-  return <WorkoutSummary key={id} workoutId={id} showRoutine={view === 'routine'} justSaved={saved === '1'} />;
+  return (
+    <WorkoutSummary key={id} workoutId={id} showRoutine={view === 'routine'} justSaved={saved === '1'} historyHref={{
+      pathname: '/workout-history',
+      params: {
+        view: historyView === 'calendar' ? 'calendar' : 'sessions',
+        filter: typeof historyFilter === 'string' ? historyFilter : 'all',
+        date: typeof historyDate === 'string' ? historyDate : undefined,
+      },
+    }} />
+  );
 }
 
 const styles = StyleSheet.create({

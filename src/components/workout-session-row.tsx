@@ -6,6 +6,7 @@ import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle,
 import { formatWeightDate } from '@/utils/weight';
 
 type Variant = 'sessions' | 'calendar' | 'latest';
+type HistoryOrigin = { view: 'sessions' | 'calendar'; filter: string; date?: string };
 
 function sessionDetails(workout: WorkoutRecord, variant: Variant) {
   const duration = workoutDurationLabel(workout);
@@ -24,12 +25,24 @@ function sessionDetails(workout: WorkoutRecord, variant: Variant) {
   return `${exercises} ${exercises === 1 ? 'exercise' : 'exercises'} · ${workingSets} · ${duration}${noRoutine}`;
 }
 
-export function WorkoutSessionRow({ workout, variant = 'sessions' }: { workout: WorkoutRecord; variant?: Variant }) {
+export function WorkoutSessionRow({ workout, variant = 'sessions', historyOrigin }: {
+  workout: WorkoutRecord;
+  variant?: Variant;
+  historyOrigin?: HistoryOrigin;
+}) {
   const title = workoutTitle(workout);
   const details = sessionDetails(workout, variant);
 
   return (
-    <Link href={{ pathname: '/workout-summary', params: { workoutId: workout.id } }} push asChild style={styles.row}>
+    <Link href={{
+      pathname: '/workout-summary',
+      params: {
+        workoutId: workout.id,
+        historyView: historyOrigin?.view,
+        historyFilter: historyOrigin?.filter,
+        historyDate: historyOrigin?.date,
+      },
+    }} push asChild style={styles.row}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`View ${title}, ${details}`}

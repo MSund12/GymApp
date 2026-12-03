@@ -9,7 +9,7 @@ export function ScreenHeader({ title, onBack, disabled, trailingAction }: {
   title: string;
   onBack: () => void;
   disabled?: boolean;
-  trailingAction?: { label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean };
+  trailingAction?: { label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; destructive?: boolean };
 }) {
   return (
     <View style={styles.navigation}>
@@ -36,7 +36,7 @@ export function ScreenHeader({ title, onBack, disabled, trailingAction }: {
             onPress={trailingAction.onPress}
             style={({ pressed }) => [styles.action, (pressed || trailingAction.disabled) && styles.dimmed]}
           >
-            <Text style={styles.actionText}>{trailingAction.label}</Text>
+            <Text style={[styles.actionText, trailingAction.destructive && styles.destructive]}>{trailingAction.label}</Text>
           </Pressable>
         </View>
       ) : <View style={styles.spacer} />}
@@ -56,6 +56,7 @@ const styles = StyleSheet.create({
   trailing: { alignItems: 'flex-end' },
   action: { minWidth: 44, minHeight: 44, maxWidth: '100%', alignItems: 'center', justifyContent: 'center' },
   actionText: { color: colors.accent, textAlign: 'center', fontSize: 14, fontWeight: '500' },
+  destructive: { color: colors.error },
   spacer: { width: 44 },
   dimmed: { opacity: 0.75 },
 });

@@ -80,6 +80,7 @@ export default function WorkoutHistoryScreen() {
   const selectedRoutine = routines.find(({ id }) => filter === `routine:${id}`);
   const noRoutine = filter === 'no-routine';
   const selectedFilter = selectedRoutine || noRoutine ? filter : 'all';
+  const historyOrigin = { view: isCalendar ? 'calendar' : 'sessions', filter: selectedFilter, date: calendarDate } as const;
   const workouts = isCalendar
     ? savedWorkouts.filter(({ localDate }) => localDate === calendarDate)
     : selectedRoutine || noRoutine
@@ -137,7 +138,11 @@ export default function WorkoutHistoryScreen() {
         )}
         renderItem={({ item, index }) => {
           if (isCalendar) {
-            return <View style={styles.nextRow}><WorkoutSessionRow workout={item} variant="calendar" /></View>;
+            return (
+              <View style={styles.nextRow}>
+                <WorkoutSessionRow workout={item} variant="calendar" historyOrigin={historyOrigin} />
+              </View>
+            );
           }
           const firstOfMonth = item.localDate.slice(0, 7) !== workouts[index - 1]?.localDate.slice(0, 7);
           return (
@@ -147,7 +152,7 @@ export default function WorkoutHistoryScreen() {
                   {formatDate(item.localDate, { month: 'long', year: 'numeric' })}
                 </Text>
               )}
-              <WorkoutSessionRow workout={item} />
+              <WorkoutSessionRow workout={item} historyOrigin={historyOrigin} />
             </View>
           );
         }}
