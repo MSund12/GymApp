@@ -9,6 +9,7 @@ import { colors } from '@/constants/theme';
 import { equipmentLabels, exerciseCatalog, exerciseLoadModeLabels, exerciseSelectionKey, muscleGroupLabels, muscles, type ExerciseSelection } from '@/data/exercise-catalog';
 import { workoutTitle, type WorkoutDraft, type WorkoutExercise } from '@/data/workout';
 import { reviewWorkout } from '@/data/workout-validation';
+import { useWorkoutSettings } from '@/hooks/use-workout-settings';
 
 export function workoutExerciseDetails(entry: ExerciseSelection) {
   const catalog = exerciseCatalog.find(({ id }) => id === entry.exerciseId);
@@ -57,7 +58,10 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
   onAdd: () => void;
   onFinish: () => void;
 }) {
+  const { settings, status, reload } = useWorkoutSettings();
   const review = reviewWorkout(draft);
+
+  if (status !== 'ready') return <WorkoutLoadStatus status={status} onBack={onBack} onRetry={reload} />;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -89,6 +93,8 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
               exercise={entry}
               catalog={workoutExerciseDetails(entry).catalog}
               title={workoutCardTitle(entry)}
+              unit={settings.loadUnit}
+              warmUpAvailable={settings.warmUp === 'every' || (settings.warmUp === 'first' && index === 0)}
               disabled={finishing}
               onChange={(change) => onChange(index, change)}
               onDelete={() => onDelete(index)}

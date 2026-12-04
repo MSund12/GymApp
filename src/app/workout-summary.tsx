@@ -13,7 +13,10 @@ import { exerciseProgressSetup } from '@/data/lift-progress';
 import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from '@/data/workout';
 import { deleteWorkout, getWorkout, renameWorkout } from '@/data/workout-storage';
 import { workoutLoadModes } from '@/data/workout-validation';
+import type { WorkoutLoadUnit } from '@/data/workout-settings';
+import { useWorkoutSettings } from '@/hooks/use-workout-settings';
 import { formatDate } from '@/utils/weight';
+import { formatWorkoutLoad } from '@/utils/workout-load';
 
 type LoadState = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; workout: WorkoutRecord };
 type DeleteStatus = 'closed' | 'confirm' | 'deleting' | 'error';
@@ -49,17 +52,19 @@ function SummaryRow({ name, detail, href }: { name: string; detail: string; href
   );
 }
 
-function setPerformance(set: WorkoutSet, bodyweightByDefault: boolean) {
+function setPerformance(set: WorkoutSet, bodyweightByDefault: boolean, unit: WorkoutLoadUnit) {
   const { load } = set;
   const reps = set.reps === undefined ? 'Reps not recorded' : countLabel(set.reps, 'rep');
   if (load?.mode === 'bodyweight' || (!load && bodyweightByDefault)) return `Bodyweight · ${reps}`;
   if (!load || load.kilograms === undefined) return reps;
-  if (load.mode === 'assisted') return `${load.kilograms} kg assistance · ${reps}`;
-  if (load.mode === 'added-weight') return `${load.kilograms} kg added · ${reps}`;
-  return set.reps === undefined ? `${load.kilograms} kg · ${reps}` : `${load.kilograms} kg × ${set.reps}`;
+  const amount = formatWorkoutLoad(load.kilograms, unit);
+  if (load.mode === 'assisted') return `${amount} assistance · ${reps}`;
+  if (load.mode === 'added-weight') return `${amount} added · ${reps}`;
+  return set.reps === undefined ? `${amount} · ${reps}` : `${amount} × ${set.reps}`;
 }
 
 function LoggedExercise({ exercise, working, warmup }: { exercise: WorkoutExercise; working: number; warmup: number }) {
+  const { settings } = useWorkoutSettings();
   const { catalog } = workoutExerciseDetails(exercise);
   const name = workoutCardTitle(exercise);
   const bodyweightByDefault = workoutLoadModes(catalog)[0] === 'bodyweight';
@@ -88,7 +93,7 @@ function LoggedExercise({ exercise, working, warmup }: { exercise: WorkoutExerci
         const number = ++setNumbers[set.kind];
         const variantId = set.variantId ?? exercise.variantId;
         const variant = catalog?.variants?.find(({ id }) => id === variantId)?.label ?? variantId;
-        const performance = setPerformance(set, bodyweightByDefault);
+        const performance = setPerformance(set, bodyweightByDefault, settings.loadUnit);
         return (
           <View key={index} style={styles.set}>
             <Text style={styles.setLabel}>{set.kind === 'warmup' ? 'Warm-up set' : 'Working set'} {number}</Text>

@@ -5,7 +5,10 @@ import Svg, { Circle, Line, Polygon, Polyline } from 'react-native-svg';
 
 import { colors } from '@/constants/theme';
 import type { LiftLoadMode, LiftTopSet } from '@/data/lift-progress';
+import type { WorkoutLoadUnit } from '@/data/workout-settings';
+import { useWorkoutSettings } from '@/hooks/use-workout-settings';
 import { formatDate, formatWeightDate } from '@/utils/weight';
+import { formatWorkoutLoad } from '@/utils/workout-load';
 
 const plotHeight = 92;
 const pointSlot = 44;
@@ -24,13 +27,13 @@ function repsLabel(reps: number) {
   return `${number.format(reps)} ${reps === 1 ? 'rep' : 'reps'}`;
 }
 
-function setLabel(point: LiftTopSet, mode: LiftLoadMode, unit: string) {
+function setLabel(point: LiftTopSet, mode: LiftLoadMode, unit: WorkoutLoadUnit, suffix: string) {
   if (mode === 'bodyweight') return repsLabel(point.value);
-  const load = `${number.format(point.value)} ${unit}`;
+  const load = `${formatWorkoutLoad(point.value, unit)}${suffix}`;
   return point.reps ? `${load} × ${number.format(point.reps)}` : load;
 }
 
-function Plot({ topSets, mode, unit }: { topSets: LiftTopSet[]; mode: LiftLoadMode; unit: string }) {
+function Plot({ topSets, mode, unit, suffix }: { topSets: LiftTopSet[]; mode: LiftLoadMode; unit: WorkoutLoadUnit; suffix: string }) {
   const [width, setWidth] = useState(0);
   const scroll = useRef<ScrollView>(null);
   const positioned = useRef(false);
@@ -84,7 +87,7 @@ function Plot({ topSets, mode, unit }: { topSets: LiftTopSet[]; mode: LiftLoadMo
                 <Link key={point.workoutId} href={{ pathname: '/workout-summary', params: { workoutId: point.workoutId } }} push asChild>
                   <Pressable
                     accessibilityRole="link"
-                    accessibilityLabel={`View ${point.workoutName}, ${formatDate(point.date)}, ${setLabel(point, mode, unit)}`}
+                    accessibilityLabel={`View ${point.workoutName}, ${formatDate(point.date)}, ${setLabel(point, mode, unit, suffix)}`}
                     style={StyleSheet.flatten([styles.chartTarget, { left: point.x - inset }])}
                   />
                 </Link>
@@ -105,13 +108,14 @@ function Plot({ topSets, mode, unit }: { topSets: LiftTopSet[]; mode: LiftLoadMo
 }
 
 export function LiftTrend({ topSets, mode, perHand }: { topSets: LiftTopSet[]; mode: LiftLoadMode; perHand?: boolean }) {
+  const { settings: { loadUnit } } = useWorkoutSettings();
   const latest = topSets[0];
   const first = topSets.at(-1);
   if (!latest || !first) return null;
 
-  const unit = mode === 'added-weight' ? 'kg added' : mode === 'assisted' ? 'kg assistance' : perHand ? 'kg per hand' : 'kg';
+  const suffix = mode === 'added-weight' ? ' added' : mode === 'assisted' ? ' assistance' : perHand ? ' per hand' : '';
   const change = latest.value - first.value;
-  const changeLabel = `${change > 0 ? '+' : ''}${number.format(change)} ${mode === 'bodyweight' ? 'reps' : 'kg'}`;
+  const changeLabel = `${change > 0 ? '+' : ''}${mode === 'bodyweight' ? `${number.format(change)} reps` : formatWorkoutLoad(change, loadUnit)}`;
   const latestDate = formatDate(latest.date, { month: 'short', day: 'numeric' });
   const latestDetail = latest.reps && mode !== 'bodyweight' ? `${latestDate} · ${repsLabel(latest.reps)}` : latestDate;
 
@@ -121,11 +125,11 @@ export function LiftTrend({ topSets, mode, perHand }: { topSets: LiftTopSet[]; m
         <View style={styles.trend}>
           <Text accessibilityRole="header" style={styles.eyebrow}>{headings[mode]}</Text>
           <View style={styles.metrics}>
-            <Text style={styles.metric}>{mode === 'bodyweight' ? repsLabel(latest.value) : `${number.format(latest.value)} ${unit}`}</Text>
+            <Text style={styles.metric}>{mode === 'bodyweight' ? repsLabel(latest.value) : `${formatWorkoutLoad(latest.value, loadUnit)}${suffix}`}</Text>
             <Text style={styles.change}>{changeLabel}</Text>
           </View>
           <Text style={styles.metricDetail}>{latestDetail}</Text>
-          <Plot topSets={topSets} mode={mode} unit={unit} />
+          <Plot topSets={topSets} mode={mode} unit={loadUnit} suffix={suffix} />
         </View>
       )}
       <View style={styles.recent}>
@@ -134,14 +138,14 @@ export function LiftTrend({ topSets, mode, perHand }: { topSets: LiftTopSet[]; m
           <Link key={point.workoutId} href={{ pathname: '/workout-summary', params: { workoutId: point.workoutId } }} push asChild>
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel={`View workout, ${point.workoutName}, ${formatDate(point.date)}, ${setLabel(point, mode, unit)}`}
+              accessibilityLabel={`View workout, ${point.workoutName}, ${formatDate(point.date)}, ${setLabel(point, mode, loadUnit, suffix)}`}
               style={styles.row}
             >
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>{formatWeightDate(point.date)}</Text>
                 <Text style={styles.rowDetail}>{point.workoutName}</Text>
               </View>
-              <Text style={styles.rowValue}>{setLabel(point, mode, unit)}  <Text aria-hidden>›</Text></Text>
+              <Text style={styles.rowValue}>{setLabel(point, mode, loadUnit, suffix)}  <Text aria-hidden>›</Text></Text>
             </Pressable>
           </Link>
         ))}

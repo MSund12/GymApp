@@ -6,7 +6,9 @@ import { colors } from '@/constants/theme';
 import { exerciseLoadModeLabels } from '@/data/exercise-catalog';
 import { exerciseProgressSetup, liftSetupKey, summarizeExerciseWorkingSets } from '@/data/lift-progress';
 import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutExercise, type WorkoutRecord } from '@/data/workout';
+import { useWorkoutSettings } from '@/hooks/use-workout-settings';
 import { formatWeightDate } from '@/utils/weight';
+import { formatWorkoutLoad } from '@/utils/workout-load';
 
 type Variant = 'sessions' | 'calendar' | 'latest';
 type HistoryOrigin = { view: 'sessions' | 'calendar'; filter: string; date?: string };
@@ -29,6 +31,7 @@ function sessionDetails(workout: WorkoutRecord, variant: Variant) {
 }
 
 function CalendarExercise({ exercise, date }: { exercise: WorkoutExercise; date: string }) {
+  const { settings } = useWorkoutSettings();
   const setups = summarizeExerciseWorkingSets(exercise);
   if (!setups.length && !exercise.sets.some((set) => set.logged)) return null;
   const rows = setups.length ? setups : [{ ...exerciseProgressSetup(exercise), count: 0, best: undefined }];
@@ -39,8 +42,7 @@ function CalendarExercise({ exercise, date }: { exercise: WorkoutExercise; date:
     const setupLabels = [variantName, modeLabel].filter((label): label is string => !!label);
     details.push(...setupLabels);
     if (best) {
-      const kilograms = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(best.value);
-      const load = `${kilograms} kg`;
+      const load = formatWorkoutLoad(best.value, settings.loadUnit);
       const perHand = loadMode === 'weight' && catalog?.equipment === 'dumbbells' ? ' / hand' : '';
       details.push(loadMode === 'bodyweight' ? `Best ${best.value} ${best.value === 1 ? 'rep' : 'reps'}`
         : `Best ${load}${best.reps === undefined ? '' : ` × ${best.reps}`}${perHand}`);

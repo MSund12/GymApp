@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
+import { WorkoutSettingsProvider } from '@/hooks/use-workout-settings';
 
 const navigationTheme = {
   ...DarkTheme,
@@ -19,6 +20,14 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
+  return (
+    <WorkoutSettingsProvider>
+      <Navigation />
+    </WorkoutSettingsProvider>
+  );
+}
+
+function Navigation() {
   return (
     <SafeAreaProvider>
       <ThemeProvider value={navigationTheme}>
@@ -44,6 +53,7 @@ export default function RootLayout() {
             <Stack.Screen name="lift-progress" options={{ headerShown: false }} />
             <Stack.Screen name="rest-timer" options={{ headerShown: false }} />
             <Stack.Screen name="day-note" options={{ headerShown: false }} />
+            <Stack.Screen name="workout-settings" options={{ headerShown: false }} />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

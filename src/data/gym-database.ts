@@ -1,6 +1,6 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 let databasePromise: Promise<SQLiteDatabase> | undefined;
 
 async function openGymDatabase() {
@@ -65,6 +65,15 @@ async function openGymDatabase() {
       }
       if (version < 6) {
         await transaction.execAsync('ALTER TABLE workouts ADD COLUMN custom_name TEXT;');
+      }
+      if (version < 7) {
+        await transaction.execAsync(`
+          CREATE TABLE workout_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            warm_up TEXT NOT NULL CHECK (warm_up IN ('every', 'first', 'none')),
+            load_unit TEXT NOT NULL CHECK (load_unit IN ('kg', 'lb'))
+          );
+        `);
       }
       await transaction.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
     });

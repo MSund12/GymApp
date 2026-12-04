@@ -1,6 +1,6 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryAction } from '@/components/primary-action';
@@ -105,7 +105,16 @@ export default function WorkoutsScreen() {
         ListHeaderComponent={(
           <View style={[styles.header, hasRoutines && styles.populatedHeader]}>
             <View style={styles.heading}>
-              <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+              <View style={styles.sectionHeading}>
+                <Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+                {Platform.OS !== 'web' && (
+                  <Link href="/workout-settings" push asChild style={styles.settings}>
+                    <Pressable accessibilityRole="link" accessibilityLabel="Workout settings">
+                      <Text style={styles.createButtonText}>Settings</Text>
+                    </Pressable>
+                  </Link>
+                )}
+              </View>
               {hasRoutines && <Text style={styles.subtitle}>Start a session or train from a saved routine.</Text>}
             </View>
             <View style={[styles.quickStart, hasRoutines && !activeWorkout && styles.quickStartLarge]}>
@@ -205,6 +214,10 @@ const styles = StyleSheet.create({
   header: { gap: 20, paddingBottom: 10 },
   populatedHeader: { gap: 15, paddingBottom: 11 },
   heading: { gap: 4 },
+  settings: {
+    minHeight: 44, minWidth: 88, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center',
+    justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+  },
   subtitle: { color: colors.muted, fontSize: 14, lineHeight: 18 },
   quickStart: { gap: 6, padding: 16, borderRadius: 20, backgroundColor: colors.highlight },
   quickStartLarge: { gap: 11 },

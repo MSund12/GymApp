@@ -4,7 +4,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '@/constants/theme';
 import type { Exercise } from '@/data/exercise-catalog';
 import { initialWorkoutSet, type WorkoutExercise, type WorkoutSet } from '@/data/workout';
+import type { WorkoutLoadUnit } from '@/data/workout-settings';
 import { reviewWorkoutSet, workoutLoadModes } from '@/data/workout-validation';
+import { workoutKilograms, workoutLoadInput } from '@/utils/workout-load';
 
 type ExerciseEdit = (exercise: WorkoutExercise) => WorkoutExercise;
 
@@ -76,10 +78,12 @@ function SetCount({ title, label, singular, count, disabled, onAdjust }: {
   );
 }
 
-export function WorkoutExerciseCard({ exercise, catalog, title, disabled, onChange, onDelete }: {
+export function WorkoutExerciseCard({ exercise, catalog, title, unit, warmUpAvailable, disabled, onChange, onDelete }: {
   exercise: WorkoutExercise;
   catalog?: Exercise;
   title: string;
+  unit: WorkoutLoadUnit;
+  warmUpAvailable: boolean;
   disabled: boolean;
   onChange: (change: ExerciseEdit) => void;
   onDelete: () => void;
@@ -87,11 +91,12 @@ export function WorkoutExerciseCard({ exercise, catalog, title, disabled, onChan
   const modes = workoutLoadModes(catalog);
   const mode = exercise.loadMode ?? modes[0];
   const rows = exercise.sets.map((set, index) => ({ set, index, review: reviewWorkoutSet(set, modes, mode) }));
-  const warmup = rows.filter(({ set }) => set.kind === 'warmup');
+  const warmup = rows.filter(({ set, review }) => set.kind === 'warmup' && (warmUpAvailable || review.status !== 'blank'));
   const working = rows.filter(({ set }) => set.kind === 'working');
-  const showLoad = mode !== 'bodyweight' || rows.some(({ review }) => review.mode !== 'bodyweight');
-  const loadLabel = mode === 'assisted' ? 'Assistance kg' : mode === 'added-weight' ? 'Added kg' : 'kg';
-  const firstIncomplete = [...warmup, ...working].find(({ review }) => review.status !== 'complete')?.index;
+  const visibleRows = [...warmup, ...working];
+  const showLoad = mode !== 'bodyweight' || visibleRows.some(({ review }) => review.mode !== 'bodyweight');
+  const loadLabel = mode === 'assisted' ? `Assistance ${unit}` : mode === 'added-weight' ? `Added ${unit}` : unit;
+  const firstIncomplete = visibleRows.find(({ review }) => review.status !== 'complete')?.index;
 
   function adjust(kind: WorkoutSet['kind'], change: -1 | 1) {
     onChange((current) => {
@@ -120,9 +125,11 @@ export function WorkoutExerciseCard({ exercise, catalog, title, disabled, onChan
         </Pressable>
       </View>
       <View style={styles.body}>
-        <SetCount title={title} label="Warm-up sets" singular="warm-up set" count={warmup.length} disabled={disabled} onAdjust={(change) => adjust('warmup', change)} />
+        {warmUpAvailable && (
+          <SetCount title={title} label="Warm-up sets" singular="warm-up set" count={warmup.length} disabled={disabled} onAdjust={(change) => adjust('warmup', change)} />
+        )}
         <SetCount title={title} label="Working sets" singular="working set" count={working.length} disabled={disabled} onAdjust={(change) => adjust('working', change)} />
-        {rows.length > 0 && (
+        {visibleRows.length > 0 && (
           <>
             <View style={styles.tableRow}>
               <Text style={[styles.columnTitle, styles.setColumn]}>Set</Text>
@@ -137,10 +144,13 @@ export function WorkoutExerciseCard({ exercise, catalog, title, disabled, onChan
                 <View key={`${set.kind}-${number}`} style={[styles.tableRow, styles.entryRow, firstIncomplete === index && styles.currentRow]}>
                   <Text style={[styles.setNumber, styles.setColumn]}>{warm ? `W${number}` : number}</Text>
                   {showLoad && (review.mode === 'bodyweight' ? <Text style={styles.noLoad}>—</Text> : (
-                    <SetInput label={`${label}, ${loadLabel}`} value={review.kilograms} decimal disabled={disabled} onChange={(kilograms) => {
-                      const loadMode = review.mode;
-                      if (loadMode !== 'bodyweight') updateSet(index, (current) => ({ ...current, load: { mode: loadMode, kilograms } }));
-                    }} />
+                    <SetInput key={unit} label={`${label}, ${loadLabel}`}
+                      value={review.kilograms === undefined ? undefined : workoutLoadInput(review.kilograms, unit)}
+                      decimal disabled={disabled} onChange={(value) => {
+                        const loadMode = review.mode;
+                        const kilograms = value === undefined ? undefined : workoutKilograms(value, unit);
+                        if (loadMode !== 'bodyweight') updateSet(index, (current) => ({ ...current, load: { mode: loadMode, kilograms } }));
+                      }} />
                   ))}
                   <SetInput label={`${label}, reps`} value={set.reps} disabled={disabled} onChange={(reps) => {
                     updateSet(index, (current) => ({ ...current, reps }));

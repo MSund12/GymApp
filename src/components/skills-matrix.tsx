@@ -11,21 +11,24 @@ import { exerciseLoadModeLabels, muscleGroupLabels } from '@/data/exercise-catal
 import { skillsMatrixStart, summarizeSkillsMatrix } from '@/data/skills-matrix';
 import { useLiftHistory } from '@/hooks/use-lift-history';
 import { useLocalToday } from '@/hooks/use-local-today';
+import { useWorkoutSettings } from '@/hooks/use-workout-settings';
 import { formatDate } from '@/utils/weight';
+import { formatWorkoutLoad } from '@/utils/workout-load';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const signedNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 
 function BenchmarkRow({ row, separated }: { row: ReturnType<typeof summarizeSkillsMatrix>[number]; separated: boolean }) {
+  const { settings: { loadUnit } } = useWorkoutSettings();
   const { group, exerciseId, setup, best, change } = row;
   const { name, catalog, variantName } = workoutExerciseDetails({ exerciseId, variantId: setup?.variantId });
   const groupName = muscleGroupLabels[group];
   const mode = setup?.loadMode;
-  const unit = mode === 'bodyweight' ? 'reps' : 'kg';
   const variation = variantName ?? (setup && catalog?.variants ? 'Unspecified variation' : undefined);
   const liftLabel = [name, variation, mode && mode !== 'weight' && exerciseLoadModeLabels[mode]].filter(Boolean).join(' · ');
-  const bestLabel = best ? `${number.format(best.value)} ${unit}` : '—';
-  const changeLabel = change === undefined ? '—' : `${signedNumber.format(change)} ${unit}`;
+  const bestLabel = best ? (mode === 'bodyweight' ? `${number.format(best.value)} reps` : formatWorkoutLoad(best.value, loadUnit)) : '—';
+  const changeLabel = change === undefined ? '—' : mode === 'bodyweight' ? `${signedNumber.format(change)} reps`
+    : `${change > 0 ? '+' : ''}${formatWorkoutLoad(change, loadUnit)}`;
   const bestDescription = best ? `best ${bestLabel}` : 'no working sets logged';
   const changeDescription = change === undefined ? 'no four-week comparison' : `four-week change ${changeLabel}`;
 
