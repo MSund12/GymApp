@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { WorkoutRecord } from '@/data/workout';
 import { listWorkouts } from '@/data/workout-storage';
 
-type SavedWorkouts = { status: 'loading' | 'error' } | { status: 'ready'; workouts: WorkoutRecord[] };
+export type SavedWorkouts = { status: 'loading' | 'error' } | { status: 'ready'; workouts: WorkoutRecord[] };
 
 export function useSavedWorkouts() {
   const [state, setState] = useState<SavedWorkouts>({ status: 'loading' });
@@ -25,11 +25,10 @@ export function useSavedWorkouts() {
     return () => { latestRequest.current += 1; };
   }, [load]));
 
-  return {
-    state,
-    retry: () => {
-      setState({ status: 'loading' });
-      void load();
-    },
-  };
+  const retry = useCallback(() => {
+    setState({ status: 'loading' });
+    void load();
+  }, [load]);
+
+  return { state, retry };
 }

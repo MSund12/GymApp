@@ -9,8 +9,7 @@ import { ProgressViewSwitch } from '@/components/progress-view-switch';
 import { colors } from '@/constants/theme';
 import { exerciseLoadModeLabels, muscleGroupLabels } from '@/data/exercise-catalog';
 import { skillsMatrixStart, summarizeSkillsMatrix } from '@/data/skills-matrix';
-import { useLiftHistory } from '@/hooks/use-lift-history';
-import { useLocalToday } from '@/hooks/use-local-today';
+import type { LiftHistory } from '@/hooks/use-lift-history';
 import { useWorkoutSettings } from '@/hooks/use-workout-settings';
 import { formatDate } from '@/utils/weight';
 import { formatWorkoutLoad } from '@/utils/workout-load';
@@ -52,10 +51,8 @@ function BenchmarkRow({ row, separated }: { row: ReturnType<typeof summarizeSkil
   );
 }
 
-export function SkillsMatrix() {
-  const today = useLocalToday();
+export function SkillsMatrix({ today, state, retry }: { today?: string; state: LiftHistory; retry: () => void }) {
   const from = today && skillsMatrixStart(today);
-  const { state, retry } = useLiftHistory();
   const matrix = useMemo(() => state.status === 'ready' && from && today
     ? summarizeSkillsMatrix(state.lifts, from, today) : undefined, [state, from, today]);
 

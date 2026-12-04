@@ -9,8 +9,7 @@ import { ProgressViewSwitch } from '@/components/progress-view-switch';
 import { colors } from '@/constants/theme';
 import { muscleGroupLabels, type MuscleGroup } from '@/data/exercise-catalog';
 import { muscleVolumePeriods, muscleVolumeStart, summarizeMuscleVolume, type MuscleVolume, type MuscleVolumePeriod } from '@/data/muscle-volume';
-import { useLocalToday } from '@/hooks/use-local-today';
-import { useSavedWorkouts } from '@/hooks/use-saved-workouts';
+import type { SavedWorkouts } from '@/hooks/use-saved-workouts';
 import { formatDate } from '@/utils/weight';
 
 const groups = ['chest', 'back', 'arms', 'shoulders', 'legs', 'core', 'forearms'] as const satisfies readonly MuscleGroup[];
@@ -117,12 +116,11 @@ function PeriodPicker({ period, onSelect, onClose }: {
   );
 }
 
-export function MuscleProgress({ period, onPeriodChange }: {
+export function MuscleProgress({ period, onPeriodChange, today, state, retry }: {
   period: MuscleVolumePeriod; onPeriodChange: (period: MuscleVolumePeriod) => void;
+  today?: string; state: SavedWorkouts; retry: () => void;
 }) {
   const [choosingPeriod, setChoosingPeriod] = useState(false);
-  const today = useLocalToday();
-  const { state, retry } = useSavedWorkouts();
   const from = today && muscleVolumeStart(today, period);
   const totals = useMemo(() => state.status === 'ready' && today
     ? summarizeMuscleVolume(state.workouts, today, from) : undefined, [state, today, from]);

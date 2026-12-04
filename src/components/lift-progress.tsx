@@ -12,16 +12,15 @@ import { colors } from '@/constants/theme';
 import { exerciseLoadModeLabels } from '@/data/exercise-catalog';
 import { liftLoadMode, liftSetupKey, type LiftSetup } from '@/data/lift-progress';
 import { workoutLoadModes } from '@/data/workout-validation';
-import { useLiftHistory } from '@/hooks/use-lift-history';
+import type { LiftHistory } from '@/hooks/use-lift-history';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
 
 function modeLabel(mode: LiftSetup['loadMode']) {
   return mode === 'weight' ? 'Weight' : exerciseLoadModeLabels[mode];
 }
 
-export function LiftProgress({ detail = false }: { detail?: boolean }) {
+export function LiftProgress({ detail = false, state, retry }: { detail?: boolean; state: LiftHistory; retry: () => void }) {
   const params = useLocalSearchParams<{ exerciseId?: string; variantId?: string; loadMode?: string; historyDate?: string }>();
-  const { state, retry } = useLiftHistory();
   const { starting, startError, chooseFirstExercise, resumePrompt, openWorkout, closeResumePrompt } = useWorkoutStart();
   const lifts = state.status === 'ready' ? state.lifts : [];
   const requestedId = typeof params.exerciseId === 'string' ? params.exerciseId : undefined;
