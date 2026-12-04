@@ -47,6 +47,12 @@ export function exerciseProgressSetup(exercise: WorkoutExercise): LiftSetup {
   return setSetup(exercise, set, defaultLoadMode(exercise.exerciseId));
 }
 
+export function isBetterLiftSet(candidate: LiftTopSet, current: LiftTopSet, mode: LiftLoadMode) {
+  if (candidate.value === current.value) return (candidate.reps ?? 0) > (current.reps ?? 0);
+  // Less assistance means more resistance.
+  return mode === 'assisted' ? candidate.value < current.value : candidate.value > current.value;
+}
+
 export function summarizeLiftHistory(workouts: readonly WorkoutRecord[]): LoggedLift[] {
   const lifts = new Map<string, LoggedLift>();
   // Saved workouts arrive newest first. Each compatible setup keeps one top set per workout.
@@ -76,12 +82,8 @@ export function summarizeLiftHistory(workouts: readonly WorkoutRecord[]): Logged
         const previous = series.topSets.at(-1);
         if (previous?.workoutId !== workout.id) {
           series.topSets.push(point);
-        } else {
-          // Less assistance means more resistance. Ties favor the set with more reps.
-          const betterLoad = setup.loadMode === 'assisted' ? value < previous.value : value > previous.value;
-          if (betterLoad || (value === previous.value && (set.reps ?? 0) > (previous.reps ?? 0))) {
-            series.topSets[series.topSets.length - 1] = point;
-          }
+        } else if (isBetterLiftSet(point, previous, setup.loadMode)) {
+          series.topSets[series.topSets.length - 1] = point;
         }
       }
     }

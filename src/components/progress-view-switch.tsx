@@ -3,7 +3,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
 
-const views = [{ id: 'lifts', label: 'Lifts' }, { id: 'muscles', label: 'Muscles' }] as const;
+const views = [
+  { id: 'lifts', label: 'Lifts' },
+  { id: 'muscles', label: 'Muscles' },
+  { id: 'skills', label: 'Skills matrix' },
+] as const;
 
 export function ProgressViewSwitch({ current }: { current: (typeof views)[number]['id'] }) {
   return (
