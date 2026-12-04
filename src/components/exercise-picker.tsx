@@ -29,6 +29,7 @@ const featuredExerciseIds = [
   'cable-fly',
   'wide-grip-pull-up',
   'seated-cable-row',
+  'seated-cable-row-wide-grip',
 ];
 
 type Filter = (typeof filters)[number];
