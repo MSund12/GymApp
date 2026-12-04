@@ -3,23 +3,24 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { workoutExerciseDetails } from '@/components/active-workout-log';
+import { workoutCardTitle, workoutExerciseDetails } from '@/components/active-workout-log';
 import { ActionDialog } from '@/components/action-dialog';
 import { PrimaryAction, PrimaryActionFooter } from '@/components/primary-action';
+import { RenameWorkoutDialog } from '@/components/rename-workout-dialog';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
 import { exerciseProgressSetup } from '@/data/lift-progress';
 import { countWorkoutSets, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from '@/data/workout';
-import { deleteWorkout, getWorkout } from '@/data/workout-storage';
+import { deleteWorkout, getWorkout, renameWorkout } from '@/data/workout-storage';
 import { workoutLoadModes } from '@/data/workout-validation';
 import { formatDate } from '@/utils/weight';
 
 type LoadState = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; workout: WorkoutRecord };
 type DeleteStatus = 'closed' | 'confirm' | 'deleting' | 'error';
 
-function close() {
+function close(fallback: Href = '/workouts') {
   if (router.canGoBack()) router.back();
-  else router.replace('/workouts');
+  else router.replace(fallback);
 }
 
 function countLabel(count: number, label: string) {
@@ -59,7 +60,8 @@ function setPerformance(set: WorkoutSet, bodyweightByDefault: boolean) {
 }
 
 function LoggedExercise({ exercise, working, warmup }: { exercise: WorkoutExercise; working: number; warmup: number }) {
-  const { name, catalog } = workoutExerciseDetails(exercise);
+  const { catalog } = workoutExerciseDetails(exercise);
+  const name = workoutCardTitle(exercise);
   const bodyweightByDefault = workoutLoadModes(catalog)[0] === 'bodyweight';
   const totals = [
     working > 0 && countLabel(working, 'working set'),
@@ -124,7 +126,7 @@ function SavedRoutinePlan({ routine, routineId }: { routine: WorkoutRoutineSnaps
   );
 }
 
-function WorkoutDetails({ workout, justSaved }: { workout: WorkoutRecord; justSaved: boolean }) {
+function WorkoutDetails({ workout, justSaved, onRename }: { workout: WorkoutRecord; justSaved: boolean; onRename?: () => void }) {
   const { routine } = workout;
   const routineName = workoutRoutineId(workout) ? routine?.name : undefined;
   const exercises = workout.exercises.flatMap((exercise) => {
@@ -146,7 +148,14 @@ function WorkoutDetails({ workout, justSaved }: { workout: WorkoutRecord; justSa
     <>
       <View style={[styles.hero, !routine && styles.quickHero]}>
         {routine ? justSaved && <Text style={styles.saved}>WORKOUT SAVED</Text> : <Text style={styles.badge}>Workout saved</Text>}
-        <Text accessibilityRole="header" style={styles.title}>{workoutTitle(workout)}</Text>
+        <View style={styles.actionRow}>
+          <Text accessibilityRole="header" style={[styles.title, styles.loggedExerciseCopy]}>{workoutTitle(workout)}</Text>
+          {onRename && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Rename workout" style={styles.progressTarget} onPress={onRename}>
+              <Text style={styles.link}>Rename</Text>
+            </Pressable>
+          )}
+        </View>
         {routine ? (
           <>
             <Text style={styles.date}>{formatDate(workout.localDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</Text>
@@ -190,15 +199,17 @@ function WorkoutDetails({ workout, justSaved }: { workout: WorkoutRecord; justSa
   );
 }
 
-function WorkoutSummary({ workoutId, showRoutine, justSaved, historyHref }: {
+function WorkoutSummary({ workoutId, showRoutine, justSaved, historyHref, fromHistory }: {
   workoutId?: string;
   showRoutine: boolean;
   justSaved: boolean;
   historyHref: Href;
+  fromHistory: boolean;
 }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [deleteStatus, setDeleteStatus] = useState<DeleteStatus>('closed');
+  const [renaming, setRenaming] = useState(false);
   const deleteInFlight = useRef(false);
 
   useEffect(() => {
@@ -214,6 +225,7 @@ function WorkoutSummary({ workoutId, showRoutine, justSaved, historyHref }: {
   const showPlan = showRoutine && (!workout || !!workout.routine);
   const title = showPlan ? 'Routine used' : workout?.routine ? 'Workout details' : 'Workout summary';
   const deleting = deleteStatus === 'deleting';
+  const closeSummary = () => close(fromHistory ? historyHref : undefined);
 
   async function confirmDelete() {
     if (!workout || deleteInFlight.current) return;
@@ -229,6 +241,12 @@ function WorkoutSummary({ workoutId, showRoutine, justSaved, historyHref }: {
     router.dismissTo(historyHref);
   }
 
+  async function saveName(customName: string) {
+    if (!workout || !await renameWorkout(workout.id, customName)) throw new Error('Could not rename workout.');
+    setState({ status: 'ready', workout: { ...workout, customName } });
+    setRenaming(false);
+  }
+
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScreenHeader
@@ -241,13 +259,14 @@ function WorkoutSummary({ workoutId, showRoutine, justSaved, historyHref }: {
         onBack={() => {
           if (showPlan && workoutId && !router.canGoBack()) {
             router.replace({ pathname: '/workout-summary', params: { workoutId } });
-          } else close();
+          } else closeSummary();
         }}
       />
       <ScrollView style={styles.screen} contentContainerStyle={[styles.content, !showPlan && !workout?.routine && styles.quickContent]}>
         {workout && (showPlan && workout.routine ? (
           <SavedRoutinePlan routine={workout.routine} routineId={workoutRoutineId(workout)} />
-        ) : <WorkoutDetails workout={workout} justSaved={justSaved} />)}
+        ) : <WorkoutDetails workout={workout} justSaved={justSaved}
+          onRename={!deleting && workoutRoutineId(workout) === null ? () => setRenaming(true) : undefined} />)}
         {state.status === 'loading' && <ActivityIndicator accessibilityLabel="Loading workout" color={colors.accent} />}
         {state.status === 'missing' && <Text accessibilityRole="alert" style={styles.rowDetail}>This saved workout is no longer available.</Text>}
         {state.status === 'error' && (
@@ -260,7 +279,8 @@ function WorkoutSummary({ workoutId, showRoutine, justSaved, historyHref }: {
           </View>
         )}
       </ScrollView>
-      {!showPlan && <PrimaryActionFooter label="Done" onPress={close} disabled={deleting} />}
+      {!showPlan && <PrimaryActionFooter label="Done" onPress={closeSummary} disabled={deleting} />}
+      {workout && renaming && <RenameWorkoutDialog name={workoutTitle(workout)} onSave={saveName} onCancel={() => setRenaming(false)} />}
       {workout && deleteStatus !== 'closed' && (
         <ActionDialog
           title="Delete workout?"
@@ -286,7 +306,8 @@ export default function WorkoutSummaryScreen() {
   }>();
   const id = typeof workoutId === 'string' ? workoutId : undefined;
   return (
-    <WorkoutSummary key={id} workoutId={id} showRoutine={view === 'routine'} justSaved={saved === '1'} historyHref={{
+    <WorkoutSummary key={id} workoutId={id} showRoutine={view === 'routine'} justSaved={saved === '1'}
+      fromHistory={historyView === 'calendar' || historyView === 'sessions'} historyHref={{
       pathname: '/workout-history',
       params: {
         view: historyView === 'calendar' ? 'calendar' : 'sessions',

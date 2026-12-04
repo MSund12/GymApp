@@ -1,11 +1,11 @@
 import { isValidDate, localDateKey } from '../utils/weight';
-import type { ExerciseSelection } from './exercise-catalog';
+import { exerciseCatalog, isExerciseLoadMode, type ExerciseSelection } from './exercise-catalog';
 import { getGymDatabase } from './gym-database';
 import { changeRestTimer, defaultRestTimer, isRestTimer, type RestTimer, type RestTimerAction } from './rest-timer';
 import { isRoutineExerciseList, type Routine } from './routine';
 import { getRoutine } from './routine-storage';
-import { initialWorkoutExercise, workoutRoutineId, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot, type WorkoutSet } from './workout';
-import { loggedWorkoutExercises } from './workout-validation';
+import { initialWorkoutExercise, workoutRoutineId, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot } from './workout';
+import { completedWorkoutExercises } from './workout-validation';
 
 export { WorkoutAlreadyOpenError } from './workout';
 
@@ -14,6 +14,7 @@ type WorkoutRow = {
   started_at: number;
   finished_at: number | null;
   local_date: string | null;
+  custom_name: string | null;
   routine_id: string | null;
   routine_snapshot_id: string | null;
   routine_json: string | null;
@@ -65,6 +66,7 @@ function readExercises(value: unknown): readonly WorkoutExercise[] {
   if (!Array.isArray(value) || !value.every((exercise: unknown) => (
     isObject(exercise) && isId(exercise.exerciseId) &&
     (exercise.variantId === undefined || isId(exercise.variantId)) &&
+    (exercise.loadMode === undefined || isExerciseLoadMode(exercise.loadMode)) &&
     Array.isArray(exercise.sets) && exercise.sets.every(isWorkoutSet)
   ))) {
     throw new Error('Invalid workout exercises.');
@@ -91,6 +93,7 @@ function readDraft(row: WorkoutRow): WorkoutDraft {
   const draft: WorkoutDraft = {
     id: row.id,
     startedAt: row.started_at,
+    customName: row.custom_name ?? undefined,
     routineId: row.routine_id,
     exercises: readExercises(JSON.parse(row.exercises_json)),
   };
@@ -112,8 +115,8 @@ async function writeWorkout(workout: WorkoutDraft, completion?: Completion) {
 
   // Updates leave both the saved plan and any cleared routine link intact.
   await database.runAsync(`
-    INSERT INTO workouts (id, started_at, finished_at, local_date, routine_snapshot_id, routine_json, routine_id, exercises_json)
-    VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM routines WHERE id = ?), ?)
+    INSERT INTO workouts (id, started_at, finished_at, local_date, routine_snapshot_id, routine_json, routine_id, exercises_json, custom_name)
+    VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM routines WHERE id = ?), ?, ?)
     ON CONFLICT (id) DO UPDATE SET
       finished_at = excluded.finished_at,
       local_date = excluded.local_date,
@@ -129,6 +132,7 @@ async function writeWorkout(workout: WorkoutDraft, completion?: Completion) {
     routine ? JSON.stringify({ name: routine.name, exercises: routine.exercises }) : null,
     workoutRoutineId(workout),
     JSON.stringify(exercises),
+    workout.customName ?? null,
   ]);
 }
 
@@ -158,11 +162,14 @@ export async function startRoutineWorkout(routineId: Routine['id']): Promise<Wor
   const routine = await getRoutine(routineId);
   if (!routine) return null;
 
-  const exercises: WorkoutExercise[] = routine.exercises.map(({ exerciseId, variantId, targetWorkingSets }) => ({
-    exerciseId,
-    variantId,
-    sets: Array.from({ length: targetWorkingSets }, (): WorkoutSet => ({ kind: 'working', variantId })),
-  }));
+  const exercises = routine.exercises.map(({ exerciseId, variantId, loadMode, targetWorkingSets }) => {
+    const exercise = exerciseCatalog.find(({ id }) => id === exerciseId);
+    return initialWorkoutExercise({
+      exerciseId,
+      variantId: variantId ?? exercise?.variants?.[0].id,
+      loadMode: loadMode ?? exercise?.loadModes?.[0],
+    }, targetWorkingSets);
+  });
   return startWorkout(exercises, routine);
 }
 
@@ -201,6 +208,18 @@ export function discardWorkoutDraft(id: WorkoutDraft['id']): Promise<void> {
   return queueWorkoutWrite(id, async () => {
     const database = await getGymDatabase();
     await database.runAsync('DELETE FROM workouts WHERE id = ? AND finished_at IS NULL', id);
+  });
+}
+
+export function renameWorkout(id: WorkoutDraft['id'], name: string): Promise<boolean> {
+  const customName = name.trim();
+  if (!customName) return Promise.resolve(false);
+  return queueWorkoutWrite(id, async () => {
+    const database = await getGymDatabase();
+    const result = await database.runAsync(
+      'UPDATE workouts SET custom_name = ? WHERE id = ? AND routine_id IS NULL', customName, id,
+    );
+    return result.changes > 0;
   });
 }
 
@@ -270,8 +289,8 @@ export function finishWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutRecor
       throw new Error('Workout draft is no longer available.');
     }
 
-    const exercises = loggedWorkoutExercises(draft);
-    if (!exercises.length) throw new Error('Log a set to finish this workout.');
+    const exercises = completedWorkoutExercises(draft);
+    if (!exercises.length) throw new Error('Complete a set to finish this workout.');
 
     const finishedAt = Math.max(Date.now(), draft.startedAt);
     const database = await getGymDatabase();

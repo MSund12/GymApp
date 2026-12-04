@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
+import { WorkoutExerciseCard } from '@/components/workout-exercise-editor';
 import { WorkoutLogHeading } from '@/components/workout-log-heading';
 import { colors } from '@/constants/theme';
-import { equipmentLabels, exerciseCatalog, muscleGroupLabels, muscles, type ExerciseSelection } from '@/data/exercise-catalog';
-import { workoutTitle, type WorkoutDraft } from '@/data/workout';
+import { equipmentLabels, exerciseCatalog, exerciseLoadModeLabels, exerciseSelectionKey, muscleGroupLabels, muscles, type ExerciseSelection } from '@/data/exercise-catalog';
+import { workoutTitle, type WorkoutDraft, type WorkoutExercise } from '@/data/workout';
 import { reviewWorkout } from '@/data/workout-validation';
 
 export function workoutExerciseDetails(entry: ExerciseSelection) {
@@ -24,7 +24,14 @@ export function workoutExerciseDetails(entry: ExerciseSelection) {
   };
 }
 
-export function WorkoutSaveError({ onRetry }: { onRetry: () => void }) {
+export function workoutCardTitle(entry: ExerciseSelection) {
+  const { name, variantName, catalog } = workoutExerciseDetails(entry);
+  const mode = entry.loadMode ?? catalog?.loadModes?.[0];
+  const setup = [variantName, mode && exerciseLoadModeLabels[mode]].filter(Boolean).join(' · ');
+  return setup ? `${name} (${setup})` : name;
+}
+
+function WorkoutSaveError({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={styles.errorCard}>
       <Text accessibilityRole="alert" style={styles.errorText}>Couldn’t save your changes.</Text>
@@ -35,22 +42,22 @@ export function WorkoutSaveError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishFailed, firstExerciseEditor, onRetrySave, onBack, onDiscard, onEdit, onAdd, onFinish }: {
+export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishFailed, onRetrySave, onBack, onDiscard, onChange, onDelete, onRename, onAdd, onFinish }: {
   draft: WorkoutDraft;
   saving: boolean;
   saveFailed: boolean;
   finishing: boolean;
   finishFailed: boolean;
-  firstExerciseEditor?: ReactNode;
   onRetrySave: () => void;
   onBack: () => void;
   onDiscard: () => void;
-  onEdit: (index: number) => void;
+  onChange: (index: number, edit: (exercise: WorkoutExercise) => WorkoutExercise) => void;
+  onDelete: (index: number) => void;
+  onRename?: () => void;
   onAdd: () => void;
   onFinish: () => void;
 }) {
   const review = reviewWorkout(draft);
-  const firstCollapsedIndex = firstExerciseEditor ? 1 : 0;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -66,7 +73,7 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
             <Text accessibilityRole="header" style={styles.title}>{workoutTitle(draft)}</Text>
             <Text style={styles.description}>Workout in progress</Text>
           </View>
-        ) : <WorkoutLogHeading draft={draft} disabled={saving || finishing} />}
+        ) : <WorkoutLogHeading draft={draft} disabled={saving || finishing} onRename={onRename} />}
         {saveFailed && <WorkoutSaveError onRetry={onRetrySave} />}
         {finishFailed && (
           <View style={styles.errorCard}>
@@ -76,38 +83,17 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
           </View>
         )}
         <View style={styles.section}>
-          {firstExerciseEditor}
-          {draft.exercises.length > firstCollapsedIndex && (
-            <View style={styles.list}>
-              {draft.exercises.map((entry, index) => {
-                if (index < firstCollapsedIndex) return null;
-                const { name, catalog, variantName, detail } = workoutExerciseDetails(entry);
-                const working = entry.sets.filter(({ kind }) => kind === 'working').length;
-                const { logged, incomplete } = review.exercises[index];
-                const label = entry.variantId ? `${name}, ${detail}` : name;
-                return (
-                  <Pressable
-                    key={index}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit ${label}`}
-                    disabled={finishing}
-                    onPress={() => onEdit(index)}
-                    style={({ pressed }) => [styles.row, pressed && styles.dimmed]}
-                  >
-                    <View style={styles.rowText}>
-                      <Text style={styles.exercise}>{name}</Text>
-                      <Text style={styles.rowDetail}>
-                        {working} working {working === 1 ? 'set' : 'sets'}
-                        {catalog ? ` · ${equipmentLabels[catalog.equipment]}` : ''}{variantName ? ` · ${variantName}` : ''}
-                        {logged ? ` · ${logged} logged` : ''}{incomplete ? ` · ${incomplete} incomplete` : ''}
-                      </Text>
-                    </View>
-                    <Text style={styles.link}>›</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
+          {draft.exercises.map((entry, index) => (
+            <WorkoutExerciseCard
+              key={`${exerciseSelectionKey(entry)}:${index}`}
+              exercise={entry}
+              catalog={workoutExerciseDetails(entry).catalog}
+              title={workoutCardTitle(entry)}
+              disabled={finishing}
+              onChange={(change) => onChange(index, change)}
+              onDelete={() => onDelete(index)}
+            />
+          ))}
           {draft.exercises.length === 0 && <Text style={styles.description}>No exercises added yet.</Text>}
           <Pressable
             accessibilityRole="button"
@@ -119,19 +105,19 @@ export function ActiveWorkoutLog({ draft, saving, saveFailed, finishing, finishF
             <Text style={styles.addText}>+ Add exercise</Text>
           </Pressable>
         </View>
-        {review.logged === 0 && <Text accessibilityLiveRegion="polite" style={styles.description}>Log a set to finish this workout.</Text>}
+        {review.complete === 0 && <Text accessibilityLiveRegion="polite" style={styles.description}>Complete a set to finish this workout.</Text>}
         {review.incomplete > 0 && (
           <Text accessibilityLiveRegion="polite" style={styles.description}>
             {review.incomplete === 1 ? '1 set still needs reps or load.' : `${review.incomplete} sets still need reps or load.`}
           </Text>
         )}
-        {review.logged > 0 && (review.incomplete > 0 || review.unlogged > 0) && (
-          <Text style={styles.description}>Only logged sets will be saved.</Text>
+        {review.complete > 0 && review.incomplete > 0 && (
+          <Text style={styles.description}>Only complete sets will be saved.</Text>
         )}
       </ScrollView>
       <PrimaryActionFooter
         label={finishing ? 'Saving workout…' : 'Finish workout'}
-        disabled={review.logged === 0 || saving || saveFailed || finishing}
+        disabled={review.complete === 0 || saving || saveFailed || finishing}
         onPress={onFinish}
       />
     </SafeAreaView>
@@ -168,14 +154,6 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
   description: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   section: { gap: 9 },
-  list: { gap: 8 },
-  row: {
-    minHeight: 54, flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8,
-    borderRadius: 12, backgroundColor: colors.surface,
-  },
-  rowText: { flex: 1, gap: 3 },
-  exercise: { color: colors.text, fontSize: 15, lineHeight: 19, fontWeight: '500' },
-  rowDetail: { color: colors.muted, fontSize: 12, lineHeight: 16 },
   link: { color: colors.accent, fontSize: 13, fontWeight: '500' },
   add: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.control },
   addText: { color: colors.accent, fontSize: 15, fontWeight: '500', textAlign: 'center' },

@@ -6,7 +6,7 @@ import { Keyboard } from 'react-native';
 import { ActionDialog } from '@/components/action-dialog';
 import { RoutineEditor, RoutineEditorStatus } from '@/components/routine-editor';
 import { RemoveRoutineExercises } from '@/components/routine-exercises';
-import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
+import { exerciseSelectionKey, workoutExerciseSelection } from '@/data/exercise-catalog';
 import { routineWeekdayOrder, type Routine, type RoutineWeekday } from '@/data/routine';
 import { createRoutine, deleteRoutine, getRoutine, listRoutines, saveRoutine } from '@/data/routine-storage';
 import { useRoutineExercises } from '@/hooks/use-routine-exercises';
@@ -17,10 +17,11 @@ function goBackToWorkouts() {
 }
 
 function RoutineDraftEditor({ routine }: { routine?: Routine }) {
-  const { pickRequest, exerciseId, variantId } = useLocalSearchParams<{
+  const { pickRequest, exerciseId, variantId, loadMode } = useLocalSearchParams<{
     pickRequest?: string;
     exerciseId?: string;
     variantId?: string;
+    loadMode?: string;
   }>();
   const [name, setName] = useState(routine?.name ?? '');
   const { exercises, lastRemoved, addExercise, adjustWorkingSets, removeExercise, undoRemoval } =
@@ -53,15 +54,10 @@ function RoutineDraftEditor({ routine }: { routine?: Routine }) {
   useFocusEffect(useCallback(() => {
     if (!pickRequest || pickRequest !== pendingPick.current) return;
     pendingPick.current = undefined;
-    router.setParams<'/routine-editor'>({ pickRequest: undefined, exerciseId: undefined, variantId: undefined });
-
-    const exercise = exerciseCatalog.find((entry) => entry.id === exerciseId);
-    if (!exercise) return;
-    const variant = exercise.variants?.find((option) => option.id === variantId);
-    if ((exercise.variants || variantId) && !variant) return;
-
-    addExercise({ exerciseId: exercise.id, variantId: variant?.id });
-  }, [addExercise, exerciseId, pickRequest, variantId]));
+    router.setParams<'/routine-editor'>({ pickRequest: undefined, exerciseId: undefined, variantId: undefined, loadMode: undefined });
+    const selection = workoutExerciseSelection(exerciseId, variantId, loadMode);
+    if (selection) addExercise(selection);
+  }, [addExercise, exerciseId, loadMode, pickRequest, variantId]));
 
   useEffect(() => {
     if (complete) router.dismissTo('/workouts');

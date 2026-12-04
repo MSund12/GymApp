@@ -92,10 +92,12 @@ export type ExerciseVariant = {
 export type ExerciseSelection = {
   readonly exerciseId: Exercise['id'];
   readonly variantId?: ExerciseVariant['id'];
+  readonly loadMode?: ExerciseLoadMode;
 };
 
-export function exerciseSelectionKey({ exerciseId, variantId }: ExerciseSelection) {
-  return variantId ? `${exerciseId}/${variantId}` : exerciseId;
+export function exerciseSelectionKey({ exerciseId, variantId, loadMode }: ExerciseSelection) {
+  const mode = loadMode ?? exercisesById.get(exerciseId)?.loadModes?.[0];
+  return `${exerciseId}${variantId ? `/${variantId}` : ''}${mode ? `:${mode}` : ''}`;
 }
 
 export type Exercise = {
@@ -979,3 +981,19 @@ export const exerciseCatalog: readonly Exercise[] = [
     secondaryMuscles: [],
   },
 ];
+
+const exercisesById = new Map(exerciseCatalog.map((exercise) => [exercise.id, exercise]));
+
+export function workoutExerciseSelection(exerciseId?: string, variantId?: string, loadMode?: string): ExerciseSelection | undefined {
+  const exercise = exerciseId && exercisesById.get(exerciseId);
+  if (!exercise) return;
+  const variant = exercise.variants?.find((option) => option.id === variantId);
+  if ((exercise.variants || variantId) && !variant) return;
+  const mode = exercise.loadModes?.find((option) => option === loadMode);
+  if ((exercise.loadModes || loadMode) && !mode) return;
+  return { exerciseId: exercise.id, variantId: variant?.id, loadMode: mode };
+}
+
+export function isExerciseLoadMode(value: unknown): value is ExerciseLoadMode {
+  return value === 'bodyweight' || value === 'added-weight' || value === 'assisted';
+}

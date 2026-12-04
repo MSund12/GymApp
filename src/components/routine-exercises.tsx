@@ -4,18 +4,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryActionFooter } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
-import { equipmentLabels, exerciseCatalog } from '@/data/exercise-catalog';
+import { equipmentLabels, exerciseCatalog, exerciseLoadModeLabels } from '@/data/exercise-catalog';
 import type { RoutineExercise } from '@/data/routine';
 import type { RoutineExerciseRow } from '@/hooks/use-routine-exercises';
 
 function describeExercise(entry: RoutineExercise) {
   const exercise = exerciseCatalog.find(({ id }) => id === entry.exerciseId);
   const variant = exercise?.variants?.find(({ id }) => id === entry.variantId)?.label ?? entry.variantId;
+  const mode = entry.loadMode && exerciseLoadModeLabels[entry.loadMode];
   const name = exercise?.name ?? entry.exerciseId;
   return {
     name,
-    detail: [exercise && equipmentLabels[exercise.equipment], variant].filter(Boolean).join(' · '),
-    label: variant ? `${name}, ${variant}` : name,
+    detail: [exercise && equipmentLabels[exercise.equipment], variant, mode].filter(Boolean).join(' · '),
+    label: [name, variant, mode].filter(Boolean).join(', '),
   };
 }
 

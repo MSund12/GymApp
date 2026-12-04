@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
 import { ActionDialog } from '@/components/action-dialog';
-import { ActiveWorkoutLog, WorkoutLoadStatus } from '@/components/active-workout-log';
-import { WorkoutExerciseEditor, WorkoutSetEditor } from '@/components/workout-exercise-editor';
-import { exerciseCatalog, exerciseSelectionKey } from '@/data/exercise-catalog';
-import { initialWorkoutExercise, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord } from '@/data/workout';
-import { discardWorkoutDraft, finishWorkoutDraft, getWorkoutDraft, updateWorkoutDraft } from '@/data/workout-storage';
+import { ActiveWorkoutLog, workoutCardTitle, WorkoutLoadStatus } from '@/components/active-workout-log';
+import { RenameWorkoutDialog } from '@/components/rename-workout-dialog';
+import { exerciseSelectionKey, workoutExerciseSelection } from '@/data/exercise-catalog';
+import { initialWorkoutExercise, workoutRoutineId, workoutTitle, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord } from '@/data/workout';
+import { discardWorkoutDraft, finishWorkoutDraft, getWorkoutDraft, renameWorkout, updateWorkoutDraft } from '@/data/workout-storage';
 
 type State = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; draft: WorkoutDraft };
 type FinishState = { status: 'idle' | 'saving' | 'error' } | { status: 'saved'; id: WorkoutRecord['id'] };
@@ -19,12 +19,13 @@ function goBack() {
 }
 
 function WorkoutSession({ workoutId }: { workoutId?: string }) {
-  const { exerciseId, variantId, pickRequest } = useLocalSearchParams<{
-    exerciseId?: string; variantId?: string; pickRequest?: string;
+  const { exerciseId, variantId, loadMode, pickRequest } = useLocalSearchParams<{
+    exerciseId?: string; variantId?: string; loadMode?: string; pickRequest?: string;
   }>();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [exerciseIndex, setExerciseIndex] = useState<number | null>(null);
+  const [deletingExercise, setDeletingExercise] = useState<number | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [finishState, setFinishState] = useState<FinishState>({ status: 'idle' });
   const [discardStatus, setDiscardStatus] = useState<'closed' | 'confirm' | 'discarding' | 'error' | 'discarded'>('closed');
@@ -73,28 +74,17 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
   useFocusEffect(useCallback(() => {
     if (!pickRequest || pickRequest !== pendingPick.current) return;
     pendingPick.current = undefined;
-    router.setParams<'/active-workout'>({ exerciseId: undefined, variantId: undefined, pickRequest: undefined });
-    const exercise = exerciseCatalog.find((entry) => entry.id === exerciseId);
-    if (!exercise) return;
-    const variant = exercise.variants?.find((option) => option.id === variantId);
-    if ((exercise.variants || variantId) && !variant) return;
-
-    const selection = { exerciseId: exercise.id, variantId: variant?.id };
+    router.setParams<'/active-workout'>({ exerciseId: undefined, variantId: undefined, loadMode: undefined, pickRequest: undefined });
+    const selection = workoutExerciseSelection(exerciseId, variantId, loadMode);
+    if (!selection) return;
     edit((current) => current.some((entry) => exerciseSelectionKey(entry) === exerciseSelectionKey(selection))
       ? current
       : [...current, initialWorkoutExercise(selection)]);
-  }, [edit, exerciseId, pickRequest, variantId]));
-
-  function closeExercise() {
-    Keyboard.dismiss();
-    setExerciseIndex(null);
-  }
+  }, [edit, exerciseId, loadMode, pickRequest, variantId]));
 
   usePreventRemove(discardStatus !== 'discarded' && finishState.status !== 'saved' && (
-    exerciseIndex !== null || saveStatus === 'saving' || discardStatus === 'discarding' || finishState.status === 'saving'
-  ), () => {
-    if (exerciseIndex !== null) closeExercise();
-  });
+    saveStatus === 'saving' || discardStatus === 'discarding' || finishState.status === 'saving'
+  ), () => {});
 
   useEffect(() => {
     if (discardStatus === 'discarded') router.dismissTo('/workouts');
@@ -149,8 +139,7 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
   }
 
   const { draft } = state;
-  const [firstExercise] = draft.exercises;
-  const selected = exerciseIndex === null ? undefined : draft.exercises[exerciseIndex];
+  const selected = deletingExercise === null ? undefined : draft.exercises[deletingExercise];
   const retrySave = () => { if (draftRef.current) save(draftRef.current); };
   const finishing = finishState.status === 'saving' || finishState.status === 'saved';
 
@@ -158,26 +147,14 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
     edit((current) => current.map((entry, index) => index === position ? change(entry) : entry));
   }
 
-  function openExercise(index: number) {
-    if (closing.current) return;
-    Keyboard.dismiss();
-    setExerciseIndex(index);
-  }
-
-  if (selected && exerciseIndex !== null) {
-    return (
-      <WorkoutExerciseEditor
-        exercise={selected}
-        saveFailed={saveStatus === 'error'}
-        onRetrySave={retrySave}
-        onChange={(change) => changeExercise(exerciseIndex, change)}
-        onRemove={() => {
-          edit((exercises) => exercises.filter((_, index) => index !== exerciseIndex));
-          closeExercise();
-        }}
-        onDone={closeExercise}
-      />
-    );
+  async function saveName(customName: string) {
+    if (!await renameWorkout(draft.id, customName)) throw new Error('Could not rename workout.');
+    if (draftRef.current?.id === draft.id) {
+      const renamed = { ...draftRef.current, customName };
+      draftRef.current = renamed;
+      setState({ status: 'ready', draft: renamed });
+    }
+    setRenaming(false);
   }
 
   const discardBusy = discardStatus === 'discarding' || discardStatus === 'discarded';
@@ -193,18 +170,18 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
         onBack={goBack}
         onDiscard={() => { if (!closing.current) setDiscardStatus('confirm'); }}
         onFinish={() => void finish()}
-        onEdit={openExercise}
-        firstExerciseEditor={firstExercise && (
-          <WorkoutSetEditor
-            key={exerciseSelectionKey(firstExercise)}
-            exercise={firstExercise}
-            onChange={(change) => changeExercise(0, change)}
-            onEdit={() => openExercise(0)}
-            disabled={finishing}
-          />
-        )}
+        onChange={changeExercise}
+        onDelete={(index) => {
+          Keyboard.dismiss();
+          setDeletingExercise(index);
+        }}
+        onRename={workoutRoutineId(draft) === null ? () => {
+          Keyboard.dismiss();
+          setRenaming(true);
+        } : undefined}
         onAdd={() => {
           if (closing.current) return;
+          Keyboard.dismiss();
           const request = String(++pickSequence.current);
           pendingPick.current = request;
           router.push({ pathname: '/exercise-picker', params: {
@@ -213,6 +190,20 @@ function WorkoutSession({ workoutId }: { workoutId?: string }) {
           } });
         }}
       />
+      {selected && (
+        <ActionDialog
+          title="Delete exercise?"
+          name={workoutCardTitle(selected)}
+          message="This will delete the exercise and its sets from this workout."
+          action="Delete exercise"
+          onCancel={() => setDeletingExercise(null)}
+          onConfirm={() => {
+            edit((exercises) => exercises.filter((_, index) => index !== deletingExercise));
+            setDeletingExercise(null);
+          }}
+        />
+      )}
+      {renaming && <RenameWorkoutDialog name={workoutTitle(draft)} onSave={saveName} onCancel={() => setRenaming(false)} />}
       {discardStatus !== 'closed' && (
         <ActionDialog
           title="Discard workout?"

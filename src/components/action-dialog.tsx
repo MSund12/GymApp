@@ -1,22 +1,33 @@
+import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryAction } from '@/components/primary-action';
 import { colors } from '@/constants/theme';
 
-export function ActionDialog({ title, name, detail, message, action, onConfirm, onCancel, cancelLabel = 'Cancel', busy, error }: {
+export function ActionDialog({ title, name, detail, message, children, action, onConfirm, onCancel, cancelLabel = 'Cancel', busy, error, confirmDisabled, actionsInline }: {
   title: string;
   name?: string;
   detail?: string;
-  message: string;
-  action: string;
-  onConfirm: () => void;
+  message?: string;
+  children?: ReactNode;
+  action?: string;
+  onConfirm?: () => void;
   onCancel?: () => void;
   cancelLabel?: string;
   busy?: boolean;
   error?: string;
+  confirmDisabled?: boolean;
+  actionsInline?: boolean;
 }) {
+  const cancel = onCancel && (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onCancel}
+      style={({ pressed }) => [styles.cancel, (pressed || busy) && styles.pressed]}>
+      <Text style={styles.cancelText}>{cancelLabel}</Text>
+    </Pressable>
+  );
+  const confirm = action && onConfirm && <PrimaryAction label={action} onPress={onConfirm} disabled={busy || confirmDisabled} />;
   return (
-    <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) (onCancel ?? onConfirm)(); }}>
+    <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) (onCancel ?? onConfirm)?.(); }}>
       <View style={styles.scrim}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled">
           <View accessibilityViewIsModal role="dialog" accessibilityLabel={title} style={styles.card}>
@@ -28,21 +39,16 @@ export function ActionDialog({ title, name, detail, message, action, onConfirm, 
                   {detail && <Text style={styles.description}>{detail}</Text>}
                 </View>
               )}
-              <Text style={styles.description}>{message}</Text>
+              {message && <Text style={styles.description}>{message}</Text>}
+              {children}
               {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
             </View>
-            <PrimaryAction label={action} onPress={onConfirm} disabled={busy} />
-            {onCancel && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy }}
-                disabled={busy}
-                onPress={onCancel}
-                style={({ pressed }) => [styles.cancel, (pressed || busy) && styles.pressed]}
-              >
-                <Text style={styles.cancelText}>{cancelLabel}</Text>
-              </Pressable>
-            )}
+            {actionsInline ? (
+              <View style={styles.inlineActions}>
+                {cancel && <View style={styles.inlineAction}>{cancel}</View>}
+                <View style={styles.inlineAction}>{confirm}</View>
+              </View>
+            ) : <>{confirm}{cancel}</>}
           </View>
         </ScrollView>
       </View>
@@ -68,4 +74,6 @@ const styles = StyleSheet.create({
   cancel: { minHeight: 48, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 8 },
   cancelText: { color: colors.accent, fontSize: 15, lineHeight: 19, fontWeight: '500', textAlign: 'center' },
   pressed: { opacity: 0.75 },
+  inlineActions: { flexDirection: 'row', gap: 8 },
+  inlineAction: { flex: 1 },
 });

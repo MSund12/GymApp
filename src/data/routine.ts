@@ -1,4 +1,4 @@
-import type { ExerciseSelection } from './exercise-catalog';
+import { isExerciseLoadMode, type ExerciseSelection } from './exercise-catalog';
 
 export const routineWeekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -34,9 +34,10 @@ export function routineWorkoutSummary(routine: Routine) {
 
 function isRoutineExercise(value: unknown): value is RoutineExercise {
   if (typeof value !== 'object' || value === null) return false;
-  const { exerciseId, variantId, targetWorkingSets } = value as Partial<Record<keyof RoutineExercise, unknown>>;
+  const { exerciseId, variantId, loadMode, targetWorkingSets } = value as Partial<Record<keyof RoutineExercise, unknown>>;
   return typeof exerciseId === 'string' && exerciseId.length > 0 &&
     (variantId === undefined || (typeof variantId === 'string' && variantId.length > 0)) &&
+    (loadMode === undefined || isExerciseLoadMode(loadMode)) &&
     typeof targetWorkingSets === 'number' && Number.isSafeInteger(targetWorkingSets) && targetWorkingSets > 0;
 }
 

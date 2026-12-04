@@ -11,7 +11,7 @@ import { useFocusedClock } from '@/hooks/use-focused-clock';
 
 const clockIcon = require('../../assets/workout/rest-clock.svg');
 
-export function WorkoutLogHeading({ draft, disabled }: { draft: WorkoutDraft; disabled: boolean }) {
+export function WorkoutLogHeading({ draft, disabled, onRename }: { draft: WorkoutDraft; disabled: boolean; onRename?: () => void }) {
   const [timer, setTimer] = useState<RestTimer>(defaultRestTimer);
   const now = useFocusedClock(1000);
   useFocusEffect(useCallback(() => {
@@ -31,13 +31,28 @@ export function WorkoutLogHeading({ draft, disabled }: { draft: WorkoutDraft; di
 
   return (
     <>
-      <View style={styles.heading}>
+      {onRename ? (
         <View style={styles.copy}>
-          <Text accessibilityRole="header" style={styles.title}>{workoutTitle(draft)}</Text>
-          <Text style={styles.description}>Workout in progress</Text>
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={[styles.title, styles.copy]}>{workoutTitle(draft)}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Rename workout" disabled={disabled} onPress={onRename} style={styles.rename}>
+              <Text style={styles.shortcutValue}>Rename</Text>
+            </Pressable>
+          </View>
+          <View style={styles.heading}>
+            <Text style={[styles.description, styles.copy]}>Workout in progress</Text>
+            <Text accessibilityLabel={`Elapsed workout time, ${elapsed}`} style={styles.elapsed}>{elapsed}</Text>
+          </View>
         </View>
-        <Text accessibilityLabel={`Elapsed workout time, ${elapsed}`} style={styles.elapsed}>{elapsed}</Text>
-      </View>
+      ) : (
+        <View style={styles.heading}>
+          <View style={styles.copy}>
+            <Text accessibilityRole="header" style={styles.title}>{workoutTitle(draft)}</Text>
+            <Text style={styles.description}>Workout in progress</Text>
+          </View>
+          <Text accessibilityLabel={`Elapsed workout time, ${elapsed}`} style={styles.elapsed}>{elapsed}</Text>
+        </View>
+      )}
       <Link href={{ pathname: '/rest-timer', params: { workoutId: draft.id } }} push asChild>
         <Pressable accessibilityRole="link" accessibilityLabel={`Rest timer, ${shortcut}`} disabled={disabled}
           android_ripple={{ color: colors.badge }} style={StyleSheet.flatten([styles.shortcut, disabled && styles.dimmed])}>
@@ -57,6 +72,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 2 },
   title: { color: colors.text, fontSize: 35, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
   description: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  rename: { minWidth: 64, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   elapsed: {
     color: colors.accent, backgroundColor: colors.control, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8,
     fontSize: 13, lineHeight: 17, fontWeight: '500', fontVariant: ['tabular-nums'],

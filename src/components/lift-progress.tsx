@@ -20,7 +20,7 @@ function modeLabel(mode: LiftSetup['loadMode']) {
 }
 
 export function LiftProgress({ detail = false }: { detail?: boolean }) {
-  const params = useLocalSearchParams<{ exerciseId?: string; variantId?: string; loadMode?: string }>();
+  const params = useLocalSearchParams<{ exerciseId?: string; variantId?: string; loadMode?: string; historyDate?: string }>();
   const { state, retry } = useLiftHistory();
   const { starting, startError, chooseFirstExercise, resumePrompt, openWorkout, closeResumePrompt } = useWorkoutStart();
   const lifts = state.status === 'ready' ? state.lifts : [];
@@ -46,6 +46,7 @@ export function LiftProgress({ detail = false }: { detail?: boolean }) {
     <SafeAreaView style={styles.screen} edges={detail ? undefined : ['top', 'left', 'right']}>
       {detail && <ScreenHeader title="Lift progress" onBack={() => {
         if (router.canGoBack()) router.back();
+        else if (params.historyDate) router.replace({ pathname: '/workout-history', params: { view: 'calendar', date: params.historyDate } });
         else router.replace('/progress');
       }} />}
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>

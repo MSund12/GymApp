@@ -73,7 +73,7 @@ export default function WorkoutsScreen() {
     }
   }, []);
 
-  const { starting, startError, startWorkout, openWorkout, resumePrompt, closeResumePrompt } = useWorkoutStart({
+  const { starting, startError, startWorkout, chooseFirstExercise, openWorkout, resumePrompt, closeResumePrompt } = useWorkoutStart({
     onUnavailable: loadRoutines,
     onDraft: setActiveWorkout,
   });
@@ -125,7 +125,7 @@ export default function WorkoutsScreen() {
                 <PrimaryAction
                   label={activeWorkout ? 'Resume workout' : 'Start workout'}
                   disabled={starting}
-                  onPress={() => activeWorkout ? openWorkout(activeWorkout) : void startWorkout()}
+                  onPress={() => activeWorkout ? openWorkout(activeWorkout) : void chooseFirstExercise()}
                 />
               )}
             </View>

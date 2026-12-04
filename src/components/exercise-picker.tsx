@@ -1,17 +1,17 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LiftProgressShortcut } from '@/components/lift-progress-shortcut';
-import { PrimaryActionFooter } from '@/components/primary-action';
+import { ActionDialog } from '@/components/action-dialog';
+import { PrimaryAction } from '@/components/primary-action';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors } from '@/constants/theme';
 import {
   attachmentLabels,
   equipmentLabels,
   exerciseCatalog,
-  exerciseMuscleTargets,
+  exerciseLoadModeLabels,
   exerciseSelectionKey,
   muscleGroupLabels,
   muscles,
@@ -31,6 +31,8 @@ const featuredExerciseIds = [
   'seated-cable-row',
   'seated-cable-row-wide-grip',
 ];
+
+type CatalogRow = (typeof catalogRows)[number];
 
 type Filter = (typeof filters)[number];
 
@@ -64,7 +66,13 @@ const catalogRows = exerciseCatalog.map((exercise) => {
   const detail = [equipment, ...groupLabels, variants.length ? `${variants.length} ${variantKind}` : null]
     .filter(Boolean).join(' · ');
   const featuredIndex = featuredExerciseIds.indexOf(exercise.id);
-  return { exercise, groups, searchText, detail, rank: featuredIndex < 0 ? featuredExerciseIds.length : featuredIndex };
+  const choices = (exercise.variants ?? [undefined]).flatMap((variant) =>
+    (exercise.loadModes ?? [undefined]).map((loadMode) => ({
+      selection: { exerciseId: exercise.id, variantId: variant?.id, loadMode },
+      label: [variant?.label, loadMode && exerciseLoadModeLabels[loadMode]].filter(Boolean).join(' · '),
+    })),
+  );
+  return { exercise, choices, groups, searchText, detail, rank: featuredIndex < 0 ? featuredExerciseIds.length : featuredIndex };
 }).sort((left, right) => left.rank - right.rank);
 
 function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
@@ -82,16 +90,15 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
   );
 }
 
-function PickerCatalog({ added, forWorkout, quickStart, busy, query, filter, onChangeQuery, onChangeFilter, onPressExercise }: {
+function PickerCatalog({ added, forWorkout, busy, query, filter, onChangeQuery, onChangeFilter, onPressExercise }: {
   added?: ReadonlySet<string>;
   forWorkout?: boolean;
-  quickStart?: boolean;
   busy?: boolean;
   query: string;
   filter: Filter;
   onChangeQuery: (query: string) => void;
   onChangeFilter: (filter: Filter) => void;
-  onPressExercise: (exercise: Exercise) => void;
+  onPressExercise: (row: CatalogRow) => void;
 }) {
   const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
   const rows = catalogRows.filter(({ groups, searchText }) => (
@@ -144,135 +151,78 @@ function PickerCatalog({ added, forWorkout, quickStart, busy, query, filter, onC
       )}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       renderItem={({ item }) => {
-        const { id, variants } = item.exercise;
-        const alreadyAdded = variants
-          ? variants.every(({ id: variantId }) => added?.has(exerciseSelectionKey({ exerciseId: id, variantId })))
-          : Boolean(added?.has(id));
-
+        const alreadyAdded = item.choices.every(({ selection }) => added?.has(exerciseSelectionKey(selection)));
         return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${item.exercise.name}, ${item.detail}${alreadyAdded ? ', added' : ''}`}
-            accessibilityState={{ disabled: alreadyAdded || busy }}
-            disabled={alreadyAdded || busy}
-            onPress={() => onPressExercise(item.exercise)}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
+          <View style={styles.row}>
             <View style={styles.rowText}>
               <Text style={styles.exerciseName}>{item.exercise.name}</Text>
               <Text style={styles.rowDetail}>{item.detail}</Text>
             </View>
-            <Text aria-hidden style={styles.rowAction}>
-              {alreadyAdded ? 'Added' : quickStart || (added && !variants) ? 'Add' : '›'}
-            </Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${alreadyAdded ? 'Added' : 'Add'} ${item.exercise.name}`}
+              accessibilityState={{ disabled: alreadyAdded || busy }}
+              disabled={alreadyAdded || busy}
+              onPress={() => onPressExercise(item)}
+              style={({ pressed }) => [styles.add, (pressed || alreadyAdded || busy) && styles.pressed]}
+            >
+              <Text style={styles.rowAction}>{alreadyAdded ? 'Added' : 'Add'}</Text>
+            </Pressable>
+          </View>
         );
       }}
     />
   );
 }
 
-function VariationPicker({ exercise, variants, added, busy, onSelect }: {
-  exercise: Exercise;
-  variants: NonNullable<Exercise['variants']>;
-  added?: ReadonlySet<string>;
-  busy?: boolean;
-  onSelect: (selection: ExerciseSelection) => void;
-}) {
-  const exerciseId = exercise.id;
-  const [variant, setVariant] = useState(() => variants.find(({ id }) => (
-    !added?.has(exerciseSelectionKey({ exerciseId, variantId: id }))
-  )) ?? variants[0]);
-  const selection = { exerciseId, variantId: variant.id };
-  const alreadyAdded = added?.has(exerciseSelectionKey(selection));
-  const attachment = variant.attachment ?? exercise.attachment;
-  const detail = [
-    equipmentLabels[exercise.equipment],
-    ...exerciseGroups(exercise).map((group) => muscleGroupLabels[group]),
-    attachment && attachmentLabels[attachment],
-  ].filter(Boolean).join(' · ');
-  const { primary, secondary, secondPrimary } = exerciseMuscleTargets(exercise, variant);
-  const targets = [
-    { label: 'Primary', value: primary.map((muscle) => muscles[muscle].label).join(', ') },
-    { label: 'Second primary', value: secondPrimary && muscles[secondPrimary].label },
-    { label: 'Secondary', value: secondary.map((muscle) => muscles[muscle].label).join(', ') },
-  ];
-
-  return (
-    <>
-      <ScrollView contentContainerStyle={styles.variationContent}>
-        <View style={styles.heading}>
-          <Text style={styles.title} accessibilityRole="header">{exercise.name}</Text>
-          <Text style={styles.description}>{detail}</Text>
-        </View>
-        <View style={styles.panel}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">Variation</Text>
-          <View style={styles.chips}>
-            {variants.map((option) => (
-              <Chip
-                key={option.id}
-                label={option.label}
-                selected={variant.id === option.id}
-                onPress={() => setVariant(option)}
-              />
-            ))}
-          </View>
-        </View>
-        <View style={styles.panel}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">Muscle targets</Text>
-          {targets.filter(({ value }) => value).map(({ label, value }) => (
-            <View key={label} style={styles.target}>
-              <Text style={styles.targetLabel}>{label}</Text>
-              <Text style={styles.targetValue}>{value}</Text>
-            </View>
-          ))}
-        </View>
-        <LiftProgressShortcut selection={selection} disabled={busy} />
-      </ScrollView>
-      <PrimaryActionFooter
-        label={alreadyAdded ? 'Already added' : `Add ${variant.label}`}
-        disabled={alreadyAdded || busy}
-        onPress={() => onSelect(selection)}
-      />
-    </>
-  );
-}
-
-export function ExercisePicker({ exercise, added, forWorkout, quickStart, busy, error, onBack, onChooseVariation, onSelect }: {
-  exercise?: Exercise;
+export function ExercisePicker({ added, forWorkout, busy, error, onBack, onSelect }: {
   added?: ReadonlySet<string>;
   forWorkout?: boolean;
-  quickStart?: boolean;
   busy?: boolean;
   error?: string;
   onBack: () => void;
-  onChooseVariation: (exerciseId: string) => void;
   onSelect: (selection: ExerciseSelection) => void;
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [choosing, setChoosing] = useState<CatalogRow>();
+
+  function select(selection: ExerciseSelection) {
+    setChoosing(undefined);
+    onSelect(selection);
+  }
 
   return (
-    <SafeAreaView style={styles.screen} edges={exercise ? ['top', 'left', 'right'] : undefined}>
-      <ScreenHeader title={exercise ? 'Exercise details' : forWorkout ? 'Workout log' : added ? 'Routines' : 'Exercise catalog'} onBack={onBack} disabled={busy} />
+    <SafeAreaView style={styles.screen}>
+      <ScreenHeader title={added && !forWorkout ? 'Routines' : 'Exercise catalog'} onBack={onBack} disabled={busy} />
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {exercise?.variants ? (
-        <VariationPicker key={exercise.id} exercise={exercise} variants={exercise.variants} added={added} busy={busy} onSelect={onSelect} />
-      ) : (
-        <PickerCatalog
-          added={added}
-          forWorkout={forWorkout}
-          quickStart={quickStart}
-          busy={busy}
-          query={query}
-          filter={filter}
-          onChangeQuery={setQuery}
-          onChangeFilter={setFilter}
-          onPressExercise={(entry) => {
-            if (entry.variants) onChooseVariation(entry.id);
-            else onSelect({ exerciseId: entry.id });
-          }}
-        />
+      <PickerCatalog
+        added={added}
+        forWorkout={forWorkout}
+        busy={busy}
+        query={query}
+        filter={filter}
+        onChangeQuery={setQuery}
+        onChangeFilter={setFilter}
+        onPressExercise={(row) => {
+          Keyboard.dismiss();
+          if (row.choices.length === 1) select(row.choices[0].selection);
+          else setChoosing(row);
+        }}
+      />
+      {choosing && (
+        <ActionDialog title={choosing.exercise.name}
+          message={choosing.exercise.loadModes && !choosing.exercise.variants ? 'Choose a load mode' :
+            choosing.exercise.id === 'cable-fly' ? 'Choose a direction' :
+              choosing.exercise.variants?.every(({ label }) => label.endsWith('Grip')) ? 'Choose a grip' : 'Choose a variation'}
+          onCancel={() => setChoosing(undefined)}>
+          <View style={styles.options}>
+            {choosing.choices.map(({ selection, label }) => {
+              const key = exerciseSelectionKey(selection);
+              return <PrimaryAction key={key} variant="secondary" label={label} disabled={added?.has(key)} onPress={() => select(selection)} />;
+            })}
+          </View>
+        </ActionDialog>
       )}
     </SafeAreaView>
   );
@@ -301,20 +251,14 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.text, fontSize: 18, lineHeight: 24, fontWeight: '700' },
   row: {
     flexDirection: 'row', alignItems: 'center', minHeight: 54, gap: 12,
-    borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.surface,
+    borderRadius: 12, paddingLeft: 12, paddingRight: 4, paddingVertical: 3, backgroundColor: colors.surface,
   },
   rowText: { flex: 1, gap: 3 },
   exerciseName: { color: colors.text, fontSize: 15, lineHeight: 19, fontWeight: '500' },
   rowDetail: { color: colors.muted, fontSize: 12, lineHeight: 15 },
+  add: { minHeight: 48, minWidth: 62, paddingHorizontal: 8, borderRadius: 12, backgroundColor: colors.control, justifyContent: 'center', alignItems: 'center' },
   rowAction: { color: colors.accent, fontSize: 13, fontWeight: '500' },
   separator: { height: 5 },
-  variationContent: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 10, gap: 14 },
-  panel: { gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, backgroundColor: colors.surface },
-  target: {
-    flexDirection: 'row', justifyContent: 'space-between', gap: 16, borderTopWidth: 1,
-    borderTopColor: colors.border, paddingTop: 10,
-  },
-  targetLabel: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  targetValue: { flexShrink: 1, color: colors.text, textAlign: 'right', fontSize: 14, lineHeight: 18, fontWeight: '500' },
+  options: { gap: 8, marginTop: 6 },
   pressed: { opacity: 0.75 },
 });

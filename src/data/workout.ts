@@ -24,13 +24,18 @@ export type WorkoutExercise = ExerciseSelection & {
   readonly sets: readonly WorkoutSet[];
 };
 
-export function initialWorkoutExercise(selection: ExerciseSelection): WorkoutExercise {
-  return { ...selection, sets: [{ kind: 'working', variantId: selection.variantId }] };
+export function initialWorkoutSet(selection: ExerciseSelection, kind: WorkoutSet['kind']): WorkoutSet {
+  return { kind, variantId: selection.variantId, load: selection.loadMode ? { mode: selection.loadMode } : undefined };
+}
+
+export function initialWorkoutExercise(selection: ExerciseSelection, workingSets = 1): WorkoutExercise {
+  return { ...selection, sets: Array.from({ length: workingSets }, () => initialWorkoutSet(selection, 'working')) };
 }
 
 export type WorkoutDraft = {
   readonly id: string;
   readonly startedAt: number; // Unix time in milliseconds.
+  readonly customName?: string;
   readonly routineId?: Routine['id'] | null; // Null clears the link while retaining the snapshot.
   readonly routine?: WorkoutRoutineSnapshot;
   readonly exercises: readonly WorkoutExercise[];
@@ -52,7 +57,7 @@ export class WorkoutAlreadyOpenError extends Error {
 }
 
 export function workoutTitle(workout: WorkoutDraft) {
-  return workout.routine?.name || 'Quick workout';
+  return workout.customName || workout.routine?.name || 'Quick workout';
 }
 
 export function workoutRoutineId({ routineId, routine }: WorkoutDraft): Routine['id'] | null {
