@@ -1,5 +1,5 @@
-import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,23 +8,19 @@ import { WorkoutCalendar } from '@/components/workout-calendar';
 import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { WorkoutSessionRow } from '@/components/workout-session-row';
 import { colors } from '@/constants/theme';
-import { getDayNote } from '@/data/day-note-storage';
+import { prepareDayNote, preparedRoutines, preparedWorkouts } from '@/data/prepared-tab-data';
 import type { Routine } from '@/data/routine';
-import { listRoutines } from '@/data/routine-storage';
 import { workoutRoutineId, type WorkoutRecord } from '@/data/workout';
-import { listWorkouts } from '@/data/workout-storage';
 import { useLocalToday } from '@/hooks/use-local-today';
+import { usePreparedData } from '@/hooks/use-prepared-data';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
 import { formatDate, formatWeightDate, isValidDate } from '@/utils/weight';
-
-type HistoryState =
-  | { status: 'loading' | 'error' }
-  | { status: 'ready'; workouts: WorkoutRecord[]; routines: Routine[] };
 
 const historyViews = [
   { value: 'calendar', label: 'Calendar' },
   { value: 'sessions', label: 'Sessions' },
 ] as const;
+const emptyWorkouts: WorkoutRecord[] = [];
 
 function RoutineFilters({ routines, selected }: { routines: Routine[]; selected: string }) {
   const choices = [
@@ -53,57 +49,36 @@ function RoutineFilters({ routines, selected }: { routines: Routine[]; selected:
   );
 }
 
-function useCalendarNote(date?: string) {
-  const [note, setNote] = useState<{ date: string; body: string | null }>();
-
-  useFocusEffect(useCallback(() => {
-    if (!date) return;
-    let active = true;
-    void getDayNote(date).then((body) => {
-      if (active) setNote({ date, body });
-    }, () => { if (active) setNote(undefined); });
-    return () => { active = false; };
-  }, [date]));
-
-  return note?.date === date ? note?.body : undefined;
-}
-
 export default function WorkoutHistoryScreen() {
   const { filter = 'all', view, date } = useLocalSearchParams<{ filter?: string; view?: string; date?: string }>();
   const today = useLocalToday();
   const isCalendar = view === 'calendar';
   const calendarDate = typeof date === 'string' && isValidDate(date) ? date : today;
   const showNotes = isCalendar && Platform.OS !== 'web';
-  const note = useCalendarNote(showNotes ? calendarDate : undefined);
-  const [state, setState] = useState<HistoryState>({ status: 'loading' });
-  const latestRequest = useRef(0);
+  const notesDate = showNotes ? calendarDate : undefined;
+  const noteQuery = useMemo(() => prepareDayNote(notesDate), [notesDate]);
+  const noteState = usePreparedData(noteQuery);
+  const note = noteState.status === 'ready' ? noteState.data : undefined;
+  const history = usePreparedData(preparedWorkouts);
+  const routineList = usePreparedData(preparedRoutines);
+  const status = history.status === 'ready' && routineList.status === 'ready' ? 'ready'
+    : history.status === 'error' || routineList.status === 'error' ? 'error' : 'loading';
   const { starting, startError, chooseFirstExercise, resumePrompt, openWorkout, closeResumePrompt } = useWorkoutStart();
 
-  const loadWorkouts = useCallback(() => {
-    const request = ++latestRequest.current;
-    void Promise.all([listWorkouts(), listRoutines()]).then(([workouts, routines]) => {
-      if (request === latestRequest.current) setState({ status: 'ready', workouts, routines });
-    }, () => {
-      if (request === latestRequest.current) setState({ status: 'error' });
-    });
-  }, []);
-
-  useFocusEffect(useCallback(() => {
-    loadWorkouts();
-    return () => { latestRequest.current += 1; };
-  }, [loadWorkouts]));
-
-  const savedWorkouts = state.status === 'ready' ? state.workouts : [];
-  const routines = state.status === 'ready' ? state.routines : [];
+  const savedWorkouts = history.status === 'ready' ? history.data : emptyWorkouts;
+  const routines = routineList.status === 'ready' ? routineList.data : [];
   const selectedRoutine = routines.find(({ id }) => filter === `routine:${id}`);
   const noRoutine = filter === 'no-routine';
   const selectedFilter = selectedRoutine || noRoutine ? filter : 'all';
   const historyOrigin = { view: isCalendar ? 'calendar' : 'sessions', filter: selectedFilter, date: calendarDate } as const;
-  const workouts = isCalendar
-    ? savedWorkouts.filter(({ localDate }) => localDate === calendarDate)
-    : selectedRoutine || noRoutine
-      ? savedWorkouts.filter((workout) => workoutRoutineId(workout) === (selectedRoutine?.id ?? null))
-      : savedWorkouts;
+  const workouts = useMemo(() => {
+    if (status !== 'ready') return [];
+    if (isCalendar) return savedWorkouts.filter(({ localDate }) => localDate === calendarDate);
+    if (selectedRoutine || noRoutine) {
+      return savedWorkouts.filter((workout) => workoutRoutineId(workout) === (selectedRoutine?.id ?? null));
+    }
+    return savedWorkouts;
+  }, [calendarDate, isCalendar, noRoutine, savedWorkouts, selectedRoutine, status]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -132,10 +107,10 @@ export default function WorkoutHistoryScreen() {
                 })}
               </View>
             </View>
-            {!isCalendar && state.status === 'ready' && (routines.length > 0 || savedWorkouts.length > 0 || noRoutine) && (
+            {!isCalendar && status === 'ready' && (routines.length > 0 || savedWorkouts.length > 0 || noRoutine) && (
               <RoutineFilters routines={routines} selected={selectedFilter} />
             )}
-            {isCalendar && calendarDate && state.status === 'ready' && (
+            {isCalendar && calendarDate && status === 'ready' && (
               <View style={styles.calendarSection}>
                 <WorkoutCalendar
                   date={calendarDate}
@@ -185,14 +160,14 @@ export default function WorkoutHistoryScreen() {
           );
         }}
         ListEmptyComponent={
-          state.status === 'loading' ? (
+          status === 'loading' ? (
             <ActivityIndicator accessibilityLabel="Loading workout history" color={colors.accent} style={styles.loading} />
-          ) : state.status === 'error' ? (
+          ) : status === 'error' ? (
             <View style={styles.card}>
               <Text accessibilityRole="alert" style={styles.error}>Couldn’t load workout history.</Text>
               <PrimaryAction label="Try again" onPress={() => {
-                setState({ status: 'loading' });
-                loadWorkouts();
+                if (history.status === 'error') preparedWorkouts.retry();
+                if (routineList.status === 'error') preparedRoutines.retry();
               }} />
             </View>
           ) : isCalendar ? null : selectedFilter !== 'all' ? (
@@ -210,7 +185,7 @@ export default function WorkoutHistoryScreen() {
             </View>
           )
         }
-        ListFooterComponent={showNotes && state.status === 'ready' && note ? (
+        ListFooterComponent={showNotes && status === 'ready' && note ? (
           <View style={styles.notePreview}>
             <Text accessibilityRole="header" style={styles.noteTitle}>Day note</Text>
             <Text style={styles.noteText} numberOfLines={4}>{note}</Text>

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,10 +13,29 @@ const icons: Record<string, { source: number; width: number; height: number; slo
   'workout-history': { source: require('../../assets/calendar/calendar.svg'), width: 15.5, height: 17 },
   progress: { source: require('../../assets/progress-tab.svg'), width: 10.6875, height: 13.6875, slotHeight: 18 },
 };
+const tabsToPrepare = ['progress', 'weight', 'workouts', 'workout-history'] as const;
 
 export function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
+  const nextTabToPrepare = useRef(0);
+
+  useEffect(() => {
+    let pending: ReturnType<typeof requestIdleCallback> | undefined;
+    function prepareNext() {
+      const tab = tabsToPrepare[nextTabToPrepare.current];
+      if (!tab) return;
+      pending = requestIdleCallback(() => {
+        nextTabToPrepare.current += 1;
+        navigation.preload(tab);
+        prepareNext();
+      });
+    }
+    prepareNext();
+    return () => {
+      if (pending !== undefined) cancelIdleCallback(pending);
+    };
+  }, [navigation]);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));

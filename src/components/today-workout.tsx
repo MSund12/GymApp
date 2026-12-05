@@ -1,76 +1,64 @@
-import { Link, router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Link, router } from 'expo-router';
+import { useMemo, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryAction } from '@/components/primary-action';
 import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { colors } from '@/constants/theme';
+import { prepareWorkoutsOn, preparedDraft, preparedRoutines } from '@/data/prepared-tab-data';
 import { routinesScheduledOn, routineWorkoutSummary, type Routine } from '@/data/routine';
-import { listRoutines } from '@/data/routine-storage';
 import { countWorkoutSets, pendingWorkoutRoutines, workoutDurationLabel, workoutRoutineId, workoutTitle, type WorkoutDraft, type WorkoutRecord } from '@/data/workout';
-import { getActiveWorkoutDraft, listWorkoutsOn } from '@/data/workout-storage';
+import { usePreparedData } from '@/hooks/use-prepared-data';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
 import { formatDate } from '@/utils/weight';
 
-type Schedule = { date: string; status: 'error' } | WorkoutDay;
-
 type WorkoutDay = {
   date: string;
-  status: 'ready';
   draft: WorkoutDraft | null;
   pending: Routine[];
   saved: WorkoutRecord[];
 };
 
 export function TodayWorkout({ date, firstUse }: { date: string; firstUse?: boolean }) {
-  const [schedule, setSchedule] = useState<Schedule>();
-  const latestRequest = useRef(0);
-  const load = useCallback(async () => {
-    const request = ++latestRequest.current;
-    try {
-      const [routines, draft, saved] = await Promise.all([listRoutines(), getActiveWorkoutDraft(), listWorkoutsOn(date)]);
-      if (request === latestRequest.current) {
-        setSchedule({
-          date,
-          status: 'ready',
-          draft: draft && saved.some(({ id }) => id === draft.id) ? null : draft,
-          pending: pendingWorkoutRoutines(routinesScheduledOn(routines, date), saved),
-          saved,
-        });
-      }
-    } catch {
-      if (request === latestRequest.current) setSchedule({ date, status: 'error' });
-    }
-  }, [date]);
-
-  useFocusEffect(useCallback(() => {
-    void load();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void load();
-    });
-    return () => {
-      latestRequest.current += 1;
-      subscription.remove();
+  const workoutsOnDate = useMemo(() => prepareWorkoutsOn(date), [date]);
+  const history = usePreparedData(workoutsOnDate);
+  const routines = usePreparedData(preparedRoutines);
+  const draft = usePreparedData(preparedDraft);
+  const hasError = history.status === 'error' || routines.status === 'error' || draft.status === 'error';
+  const day = useMemo<WorkoutDay | undefined>(() => {
+    if (history.status !== 'ready' || routines.status !== 'ready' || draft.status !== 'ready') return;
+    const saved = history.data;
+    const active = draft.data;
+    return {
+      date,
+      draft: active && saved.some(({ id }) => id === active.id) ? null : active,
+      pending: pendingWorkoutRoutines(routinesScheduledOn(routines.data, date), saved),
+      saved,
     };
-  }, [load]));
+  }, [date, draft, history, routines]);
+
+  function retry() {
+    if (history.status === 'error') workoutsOnDate.retry();
+    if (routines.status === 'error') preparedRoutines.retry();
+    if (draft.status === 'error') preparedDraft.retry();
+  }
 
   const { starting, startError, resumePrompt, openWorkout, closeResumePrompt, chooseFirstExercise, startWorkout } =
-    useWorkoutStart({ onUnavailable: load });
-  const current = schedule?.date === date ? schedule : undefined;
+    useWorkoutStart({ onUnavailable: preparedRoutines.retry });
 
   return (
-    <View style={[styles.section, current?.status === 'ready' && current.saved.length > 0 && current.pending.length > 0 && styles.mixedSection]}>
+    <View style={[styles.section, day && day.saved.length > 0 && day.pending.length > 0 && styles.mixedSection]}>
       <Text accessibilityRole="header" style={styles.heading}>Today’s workout</Text>
-      {!current ? <ActivityIndicator accessibilityLabel="Loading today’s workout" color={colors.accent} /> : null}
-      {current?.status === 'error' && (
+      {!day && !hasError && <ActivityIndicator accessibilityLabel="Loading today’s workout" color={colors.accent} />}
+      {hasError && (
         <View style={styles.card}>
           <Text accessibilityRole="alert" style={styles.error}>Couldn’t load today’s workout.</Text>
-          <PrimaryAction label="Try again" variant="secondary" onPress={() => void load()} />
+          <PrimaryAction label="Try again" variant="secondary" onPress={retry} />
         </View>
       )}
-      {current?.status === 'ready' && (
+      {day && (
         <WorkoutDayContent
-          day={current}
+          day={day}
           firstUse={firstUse}
           starting={starting}
           onResume={openWorkout}

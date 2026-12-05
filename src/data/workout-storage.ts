@@ -1,10 +1,11 @@
 import { isValidDate, localDateKey } from '../utils/weight';
 import { exerciseCatalog, isExerciseLoadMode, type ExerciseSelection } from './exercise-catalog';
+import { notifyGymChanges } from './gym-changes';
 import { getGymDatabase } from './gym-database';
 import { changeRestTimer, defaultRestTimer, isRestTimer, type RestTimer, type RestTimerAction } from './rest-timer';
 import { isRoutineExerciseList, type Routine } from './routine';
 import { getRoutine } from './routine-storage';
-import { initialWorkoutExercise, workoutRoutineId, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot } from './workout';
+import { countWorkoutSets, initialWorkoutExercise, workoutRoutineId, WorkoutAlreadyOpenError, type WorkoutDraft, type WorkoutExercise, type WorkoutRecord, type WorkoutRoutineSnapshot } from './workout';
 import { completedWorkoutExercises } from './workout-validation';
 
 export { WorkoutAlreadyOpenError } from './workout';
@@ -150,7 +151,10 @@ async function startWorkout(exercises: readonly WorkoutExercise[], routine?: Wor
   `, Date.now(), routine?.id ?? null,
   routine ? JSON.stringify({ name: routine.name, exercises: routine.exercises }) : null,
   JSON.stringify(exercises));
-  if (row) return readDraft(row);
+  if (row) {
+    notifyGymChanges('draft');
+    return readDraft(row);
+  }
 
   const existing = await getActiveWorkoutDraft();
   if (existing) throw new WorkoutAlreadyOpenError(existing);
@@ -183,6 +187,7 @@ export function startQuickWorkout(selection: ExerciseSelection) {
 
 export async function saveWorkoutDraft(draft: WorkoutDraft): Promise<void> {
   await queueWorkoutWrite(draft.id, () => writeWorkout(draft));
+  notifyGymChanges('draft');
 }
 
 /** Apply an edit to the latest draft and persist it before returning. */
@@ -200,6 +205,12 @@ export function updateWorkoutDraft(
       UPDATE workouts SET exercises_json = ? WHERE id = ? AND finished_at IS NULL
       RETURNING *
     `, JSON.stringify(exercises), id);
+    // The tab summaries only use set counts. Reps and load edits stay in the log.
+    if (row && (exercises.length !== draft.exercises.length || exercises.some((exercise, index) => {
+      const previous = draft.exercises[index];
+      return exercise.sets.length !== previous.sets.length
+        || countWorkoutSets(exercise.sets).warmup !== countWorkoutSets(previous.sets).warmup;
+    }))) notifyGymChanges('draft');
     return row ? readDraft(row) : null;
   });
 }
@@ -207,7 +218,8 @@ export function updateWorkoutDraft(
 export function discardWorkoutDraft(id: WorkoutDraft['id']): Promise<void> {
   return queueWorkoutWrite(id, async () => {
     const database = await getGymDatabase();
-    await database.runAsync('DELETE FROM workouts WHERE id = ? AND finished_at IS NULL', id);
+    const result = await database.runAsync('DELETE FROM workouts WHERE id = ? AND finished_at IS NULL', id);
+    if (result.changes > 0) notifyGymChanges('draft');
   });
 }
 
@@ -216,10 +228,11 @@ export function renameWorkout(id: WorkoutDraft['id'], name: string): Promise<boo
   if (!customName) return Promise.resolve(false);
   return queueWorkoutWrite(id, async () => {
     const database = await getGymDatabase();
-    const result = await database.runAsync(
-      'UPDATE workouts SET custom_name = ? WHERE id = ? AND routine_id IS NULL', customName, id,
+    const result = await database.getFirstAsync<{ finished_at: number | null }>(
+      'UPDATE workouts SET custom_name = ? WHERE id = ? AND routine_id IS NULL RETURNING finished_at', customName, id,
     );
-    return result.changes > 0;
+    if (result) notifyGymChanges(result.finished_at === null ? 'draft' : 'workouts');
+    return result !== null;
   });
 }
 
@@ -277,6 +290,7 @@ export async function getActiveWorkoutDraft(): Promise<WorkoutDraft | null> {
 export async function saveWorkout(workout: WorkoutRecord): Promise<WorkoutRecord['id']> {
   const completion = readCompletion(workout.startedAt, workout.finishedAt, workout.localDate);
   await queueWorkoutWrite(workout.id, () => writeWorkout(workout, completion));
+  notifyGymChanges('draft', 'workouts');
   return workout.id;
 }
 
@@ -301,6 +315,7 @@ export function finishWorkoutDraft(id: WorkoutDraft['id']): Promise<WorkoutRecor
       RETURNING id
     `, finishedAt, localDateKey(new Date(finishedAt)), JSON.stringify(exercises), id);
     if (!saved) throw new Error('Workout draft is no longer available.');
+    notifyGymChanges('draft', 'workouts');
     return saved.id;
   });
 }
@@ -317,7 +332,8 @@ export function deleteWorkout(id: WorkoutRecord['id']): Promise<void> {
   return queueWorkoutWrite(id, async () => {
     const database = await getGymDatabase();
     // The logged sets are stored in the saved row, so one statement removes them together.
-    await database.runAsync('DELETE FROM workouts WHERE id = ? AND finished_at IS NOT NULL', id);
+    const result = await database.runAsync('DELETE FROM workouts WHERE id = ? AND finished_at IS NOT NULL', id);
+    if (result.changes > 0) notifyGymChanges('workouts');
   });
 }
 

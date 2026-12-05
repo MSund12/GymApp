@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Polyline } from 'react-native-svg';
 
 import { colors } from '@/constants/theme';
@@ -11,6 +11,7 @@ import { formatDate, formatWeightDate } from '@/utils/weight';
 import { formatWorkoutLoad } from '@/utils/workout-load';
 
 const plotHeight = 92;
+const dateLineHeight = 15;
 const pointSlot = 44;
 const inset = pointSlot / 2;
 const chartColor = '#A9C3FF';
@@ -35,8 +36,8 @@ function setLabel(point: LiftTopSet, mode: LiftLoadMode, unit: WorkoutLoadUnit, 
 
 function Plot({ topSets, mode, unit, suffix }: { topSets: LiftTopSet[]; mode: LiftLoadMode; unit: WorkoutLoadUnit; suffix: string }) {
   const [width, setWidth] = useState(0);
-  const scroll = useRef<ScrollView>(null);
-  const positioned = useRef(false);
+  const { fontScale } = useWindowDimensions();
+  const plotFrameHeight = plotHeight + Math.ceil(dateLineHeight * fontScale);
   const plotWidth = Math.max(width, topSets.length * pointSlot);
   const spacing = (plotWidth - inset * 2) / (topSets.length - 1);
   let min = topSets[0].value;
@@ -57,19 +58,17 @@ function Plot({ topSets, mode, unit, suffix }: { topSets: LiftTopSet[]; mode: Li
   const shortDate = (date: string) => formatDate(date, { month: 'short', day: 'numeric' });
 
   return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View style={{ minHeight: plotFrameHeight }} onLayout={(event) => {
+      const nextWidth = event.nativeEvent.layout.width;
+      if (nextWidth > 0) setWidth(nextWidth);
+    }}>
       {width > 0 && (
         <ScrollView
-          ref={scroll}
           horizontal
           nestedScrollEnabled
           scrollEnabled={plotWidth > width}
           showsHorizontalScrollIndicator={false}
-          onContentSizeChange={() => {
-            if (positioned.current || plotWidth <= width) return;
-            positioned.current = true;
-            scroll.current?.scrollToEnd({ animated: false });
-          }}
+          contentOffset={{ x: plotWidth - width, y: 0 }}
         >
           <View style={{ width: plotWidth }}>
             <View style={styles.plot}>
@@ -165,7 +164,7 @@ const styles = StyleSheet.create({
   plot: { position: 'relative', height: plotHeight },
   chartTarget: { position: 'absolute', top: 0, bottom: 0, width: pointSlot },
   dates: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  date: { color: colors.onBlue, fontSize: 11, lineHeight: 15, fontWeight: '500' },
+  date: { color: colors.onBlue, fontSize: 11, lineHeight: dateLineHeight, fontWeight: '500' },
   recent: { gap: 8 },
   heading: { color: colors.text, fontSize: 19, lineHeight: 24, fontWeight: '700' },
   row: {

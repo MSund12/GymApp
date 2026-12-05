@@ -1,5 +1,4 @@
-import { Link, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { Link } from 'expo-router';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,16 +6,11 @@ import { PrimaryAction } from '@/components/primary-action';
 import { WorkoutResumeDialog } from '@/components/workout-resume-dialog';
 import { WorkoutSessionRow } from '@/components/workout-session-row';
 import { colors } from '@/constants/theme';
+import { preparedDraft, preparedRoutines, preparedWorkouts } from '@/data/prepared-tab-data';
 import { routineWeekdayLabels, routineWorkoutSummary, type Routine } from '@/data/routine';
-import { listRoutines } from '@/data/routine-storage';
-import { workoutTitle, type WorkoutDraft, type WorkoutRecord } from '@/data/workout';
-import { getActiveWorkoutDraft, getLatestWorkout } from '@/data/workout-storage';
+import { workoutTitle } from '@/data/workout';
+import { usePreparedData } from '@/hooks/use-prepared-data';
 import { useWorkoutStart } from '@/hooks/use-workout-start';
-
-type RoutinesState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; routines: Routine[] };
 
 function RoutineCard({ routine, starting, onStart }: { routine: Routine; starting: boolean; onStart: () => void }) {
   const schedule = routine.weekdays.map((day) => routineWeekdayLabels[day]).join(', ');
@@ -55,50 +49,23 @@ function RoutineCard({ routine, starting, onStart }: { routine: Routine; startin
 }
 
 export default function WorkoutsScreen() {
-  const [state, setState] = useState<RoutinesState>({ status: 'loading' });
-  const latestRequest = useRef(0);
-  const [activeWorkout, setActiveWorkout] = useState<WorkoutDraft | null>(null);
-  const [latestWorkout, setLatestWorkout] = useState<WorkoutRecord | null>(null);
-  const hasRoutines = state.status === 'ready' && state.routines.length > 0;
-
-  const loadRoutines = useCallback(async () => {
-    const request = ++latestRequest.current;
-    setState((current) => current.status === 'ready' ? current : { status: 'loading' });
-
-    try {
-      const routines = await listRoutines();
-      if (request === latestRequest.current) setState({ status: 'ready', routines });
-    } catch {
-      if (request === latestRequest.current) setState({ status: 'error' });
-    }
-  }, []);
+  const state = usePreparedData(preparedRoutines);
+  const draft = usePreparedData(preparedDraft);
+  const history = usePreparedData(preparedWorkouts);
+  const activeWorkout = draft.status === 'ready' ? draft.data : null;
+  const latestWorkout = history.status === 'ready' ? history.data[0] : undefined;
+  const hasRoutines = state.status === 'ready' && state.data.length > 0;
 
   const { starting, startError, startWorkout, chooseFirstExercise, openWorkout, resumePrompt, closeResumePrompt } = useWorkoutStart({
-    onUnavailable: loadRoutines,
-    onDraft: setActiveWorkout,
+    onUnavailable: preparedRoutines.retry,
   });
-
-  useFocusEffect(useCallback(() => {
-    void loadRoutines();
-    let focused = true;
-    void getActiveWorkoutDraft().then((draft) => {
-      if (focused) setActiveWorkout(draft);
-    }, () => {});
-    void getLatestWorkout().then((workout) => {
-      if (focused) setLatestWorkout(workout);
-    }, () => {});
-    return () => {
-      focused = false;
-      latestRequest.current += 1;
-    };
-  }, [loadRoutines]));
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <FlatList
         style={styles.screen}
         contentContainerStyle={[styles.content, hasRoutines && styles.populatedContent]}
-        data={state.status === 'ready' ? state.routines : []}
+        data={state.status === 'ready' ? state.data : []}
         keyExtractor={(routine) => routine.id}
         renderItem={({ item }) => <RoutineCard routine={item} starting={starting} onStart={() => void startWorkout(item.id)} />}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -161,7 +128,7 @@ export default function WorkoutsScreen() {
             <Text accessibilityRole="alert" style={styles.errorText}>Couldn’t load your routines.</Text>
             <Pressable
               accessibilityRole="button"
-              onPress={loadRoutines}
+              onPress={preparedRoutines.retry}
               style={styles.retry}
             >
               <Text style={styles.retryText}>Try again</Text>

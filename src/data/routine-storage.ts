@@ -1,3 +1,4 @@
+import { notifyGymChanges } from './gym-changes';
 import { getGymDatabase } from './gym-database';
 import { isRoutineExerciseList, type Routine, type RoutineWeekday } from './routine';
 
@@ -31,6 +32,7 @@ export async function createRoutine(routine: Omit<Routine, 'id'>): Promise<void>
     INSERT INTO routines (id, name, weekdays_json, exercises_json)
     VALUES (lower(hex(randomblob(16))), ?, ?, ?)
   `, [routine.name, JSON.stringify(weekdays), JSON.stringify(exercises)]);
+  notifyGymChanges('routines');
 }
 
 export async function saveRoutine(routine: Routine): Promise<void> {
@@ -45,6 +47,7 @@ export async function saveRoutine(routine: Routine): Promise<void> {
       weekdays_json = excluded.weekdays_json,
       exercises_json = excluded.exercises_json
   `, parameters);
+  notifyGymChanges('routines');
 }
 
 export async function getRoutine(id: Routine['id']): Promise<Routine | null> {
@@ -62,6 +65,7 @@ export async function deleteRoutine(id: Routine['id']): Promise<void> {
     await transaction.runAsync('DELETE FROM routines WHERE id = ?', id);
     await transaction.runAsync('UPDATE workouts SET routine_id = NULL WHERE routine_id = ?', id);
   });
+  notifyGymChanges('routines', 'workouts', 'draft');
 }
 
 export async function listRoutines(): Promise<Routine[]> {

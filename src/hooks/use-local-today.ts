@@ -1,12 +1,12 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { localDateKey } from '@/utils/weight';
 
 export function useLocalToday() {
   // Static pages have no device date or locale until they mount on the client.
-  const [date, setDate] = useState<string>();
+  const [date, setDate] = useState(() => Platform.OS === 'web' ? undefined : localDateKey(new Date()));
 
   useFocusEffect(useCallback(() => {
     let timer: ReturnType<typeof setTimeout>;
