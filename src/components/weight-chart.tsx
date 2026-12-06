@@ -1,145 +1,128 @@
-import { useState } from "react";
-import { Text, View } from "react-native";
-import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
+import { useState } from 'react';
+import { View } from 'react-native';
+import Svg, { Circle, Line, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
 
-import { colors } from "@/constants/theme";
-import {
-  chartSeries,
-  formatDate,
-  type WeightEntry,
-  type WeightUnit,
-} from "@/utils/weight";
+import { colors } from '@/constants/theme';
+import { chartSeries, formatDate, type WeightEntry, type WeightUnit } from '@/utils/weight';
 
-export function WeightChart({
-  entries,
-  unit,
-}: {
+type Props = {
   entries: WeightEntry[];
   unit: WeightUnit;
-}) {
+};
+
+const ticks = [0, 0.5, 1];
+const trendColor = '#96B7FF';
+const gridColor = '#49649F';
+const dateLabelGap = 60;
+
+export function WeightChart({ entries, unit }: Props) {
   const [width, setWidth] = useState(0);
   const series = chartSeries(entries, unit);
-  const height = 210;
-  const left = 50;
-  const right = Math.max(left, width - 12);
-  const top = 14;
-  const bottom = height - 18;
+  if (!series) return null;
+
+  const height = 128;
+  const left = 35;
+  const right = width - 6;
+  const plotWidth = right - left;
+  const top = 10;
+  const bottom = 108;
+  const points = series.points.map(({ date, x, y }) => ({
+    date,
+    x: left + x * plotWidth,
+    y: top + y * (bottom - top),
+  }));
+  const first = points[0];
+  const last = points[points.length - 1];
+  const line = points.map(({ x, y }) => `${x},${y}`).join(' ');
+  const markers = points.length > 36 ? [last] : points;
+  const center = left + plotWidth / 2;
+  const middle = points.reduce((closest, point) => (
+    Math.abs(point.x - center) < Math.abs(closest.x - center) ? point : closest
+  ));
+  const dates = [
+    { ...first, anchor: 'start' },
+    { ...middle, anchor: 'middle' },
+    { ...last, anchor: 'end' },
+  ] as const;
 
   return (
-    <View style={{ gap: 12 }}>
-      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-        {!series ? (
-          <View
-            style={{
-              height,
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-            }}
-          >
-            <Text
-              style={{ color: colors.text, fontSize: 16, fontWeight: "600" }}
+    <View
+      style={{ height }}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`Weight over time in ${unit}. ${entries.length} weigh-ins.`}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
+      {plotWidth > 0 && (
+        <Svg width={width} height={height} aria-hidden>
+          {ticks.map((fraction) => {
+            const y = top + fraction * (bottom - top);
+            return (
+              <Line
+                key={fraction}
+                x1={left}
+                x2={right}
+                y1={y}
+                y2={y}
+                stroke={gridColor}
+                strokeDasharray="3 4"
+              />
+            );
+          })}
+          {ticks.map((fraction) => (
+            <SvgText
+              key={fraction}
+              x={0}
+              y={top + fraction * (bottom - top) + 3}
+              fill={colors.onBlue}
+              fontFamily="sans-serif"
+              fontSize={10}
+              fontWeight="500"
             >
-              Your graph starts here
-            </Text>
-            <Text
-              style={{
-                color: colors.muted,
-                textAlign: "center",
-                lineHeight: 22,
-              }}
+              {Number((series.max - fraction * (series.max - series.min)).toFixed(2))}
+            </SvgText>
+          ))}
+          <Polygon
+            points={`${first.x},${bottom} ${line} ${last.x},${bottom}`}
+            fill={trendColor}
+            opacity={0.14}
+          />
+          <Polyline
+            points={line}
+            fill="none"
+            stroke={trendColor}
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {markers.map((point) => (
+            <Circle
+              key={point.date}
+              cx={point.x}
+              cy={point.y}
+              r={point === last ? 4 : 2.5}
+              fill={trendColor}
+              stroke={colors.highlight}
+              strokeWidth={1.2}
+            />
+          ))}
+          {dates.filter(({ x, anchor }) => (
+            anchor !== 'middle' || (x - left >= dateLabelGap && right - x >= dateLabelGap)
+          )).map(({ date, x, anchor }) => (
+            <SvgText
+              key={date}
+              x={x}
+              y={height - 4}
+              textAnchor={anchor}
+              fill={colors.onBlue}
+              fontFamily="sans-serif"
+              fontSize={10}
+              fontWeight="500"
             >
-              Add your first weight below. Each entry{"\n"}will appear on this
-              graph.
-            </Text>
-          </View>
-        ) : (
-          width > left && (
-            <View
-              accessible
-              accessibilityRole="image"
-              accessibilityLabel={`Weight over time in ${unit}. ${entries.length} recorded entries. Values are listed in history below.`}
-            >
-              <Svg width={width} height={height}>
-                {[0, 0.5, 1].map((fraction) => {
-                  const y = top + fraction * (bottom - top);
-                  const value =
-                    series.max - fraction * (series.max - series.min);
-                  return (
-                    <SvgText
-                      key={`label-${fraction}`}
-                      x={0}
-                      y={y + 4}
-                      fill={colors.muted}
-                      fontSize={11}
-                    >
-                      {value.toFixed(1)}
-                    </SvgText>
-                  );
-                })}
-                {[0, 0.5, 1].map((fraction) => (
-                  <Line
-                    key={fraction}
-                    x1={left}
-                    x2={right}
-                    y1={top + fraction * (bottom - top)}
-                    y2={top + fraction * (bottom - top)}
-                    stroke={colors.border}
-                    strokeDasharray="4 4"
-                  />
-                ))}
-                <Polyline
-                  points={series.points
-                    .map(
-                      (point) =>
-                        `${left + point.x * (right - left)},${top + point.y * (bottom - top)}`,
-                    )
-                    .join(" ")}
-                  fill="none"
-                  stroke={colors.accent}
-                  strokeWidth={2.5}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-                {series.points.map((point) => (
-                  <Circle
-                    key={point.date}
-                    cx={left + point.x * (right - left)}
-                    cy={top + point.y * (bottom - top)}
-                    r={4}
-                    fill={colors.accent}
-                    stroke={colors.surface}
-                    strokeWidth={1.5}
-                  />
-                ))}
-              </Svg>
-            </View>
-          )
-        )}
-      </View>
-      {series && (
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent:
-              series.points.length === 1 ? "center" : "space-between",
-            paddingLeft: series.points.length === 1 ? 0 : left,
-          }}
-        >
-          <Text style={{ color: colors.muted, fontSize: 10 }}>
-            {formatDate(series.points[0].date)}
-          </Text>
-          {series.points.length > 1 && (
-            <Text style={{ color: colors.muted, fontSize: 10 }}>
-              {formatDate(series.points[series.points.length - 1].date)}
-            </Text>
-          )}
-        </View>
-      )}
-      {entries.length === 1 && (
-        <Text style={{ color: colors.muted, fontSize: 12 }}>
-          Add another day to see your trend.
-        </Text>
+              {formatDate(date, { month: 'short', day: 'numeric' })}
+            </SvgText>
+          ))}
+        </Svg>
       )}
     </View>
   );

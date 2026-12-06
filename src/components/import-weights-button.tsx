@@ -1,16 +1,16 @@
-import { Button, Host } from '@expo/ui';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { weightStyles } from '@/components/weight-ui';
 import { colors } from '@/constants/theme';
 import { useWeightHistory } from '@/hooks/use-weight-history';
 import { parseWeightCsv } from '@/utils/weight-csv';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-export function ImportWeightsButton() {
+export function ImportWeightsButton({ heading }: { heading?: string }) {
   const history = useWeightHistory();
   const pending = useRef(false);
   const [importing, setImporting] = useState(false);
@@ -53,18 +53,17 @@ export function ImportWeightsButton() {
 
   return (
     <View style={{ gap: 8 }}>
-      <Host matchContents colorScheme="dark" seedColor={colors.accent}>
-        <Button
-          label={importing ? 'Importing…' : 'Import CSV'}
-          variant="outlined"
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        {heading ? <Text accessibilityRole="header" style={weightStyles.month}>{heading}</Text> : <View />}
+        <Pressable
+          accessibilityRole="button"
           disabled={!history.ready || importing}
           onPress={importCsv}
-          style={{ height: 48, borderRadius: 12, borderColor: colors.border }}
-        />
-      </Host>
-      <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 20 }}>
-        Columns: Date, Weight (kg). Use YYYY-MM-DD dates. Matching dates are updated; the last row for a date wins.
-      </Text>
+          style={weightStyles.linkTarget}
+        >
+          <Text style={weightStyles.link}>{importing ? 'Importing…' : 'Import CSV'}</Text>
+        </Pressable>
+      </View>
       {error ? <Text selectable accessibilityRole="alert" style={{ color: colors.error, fontSize: 13, lineHeight: 20 }}>{error} No entries were imported.</Text> : null}
       {message ? <Text selectable accessibilityLiveRegion="polite" style={{ color: colors.accent, fontSize: 13, lineHeight: 20 }}>{message}</Text> : null}
     </View>

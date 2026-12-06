@@ -1,25 +1,20 @@
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { Tabs } from 'expo-router';
+import { Platform } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { MainTabBar } from '@/components/main-tab-bar';
 
 export default function TabLayout() {
   return (
-    <NativeTabs
-      backgroundColor={colors.surface}
-      tintColor={colors.accent}
-      iconColor={{ default: colors.muted, selected: colors.accent }}
-      labelStyle={{ default: { color: colors.muted }, selected: { color: colors.accent } }}
-      indicatorColor={colors.selected}
-      disableTransparentOnScrollEdge
+    <Tabs
+      detachInactiveScreens={Platform.OS !== 'android'}
+      screenOptions={{ headerShown: false, animation: 'none' }}
+      tabBar={(props) => <MainTabBar {...props} />}
     >
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="history">
-        <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
-        <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="weight" options={{ title: 'Weight' }} />
+      <Tabs.Screen name="workouts" options={{ title: 'Workouts' }} />
+      <Tabs.Screen name="workout-history" options={{ title: 'History' }} />
+      <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
+    </Tabs>
   );
 }

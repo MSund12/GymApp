@@ -89,6 +89,17 @@ export type ExerciseVariant = {
   readonly secondaryMuscles?: readonly Muscle[];
 };
 
+export type ExerciseSelection = {
+  readonly exerciseId: Exercise['id'];
+  readonly variantId?: ExerciseVariant['id'];
+  readonly loadMode?: ExerciseLoadMode;
+};
+
+export function exerciseSelectionKey({ exerciseId, variantId, loadMode }: ExerciseSelection) {
+  const mode = loadMode ?? exercisesById.get(exerciseId)?.loadModes?.[0];
+  return `${exerciseId}${variantId ? `/${variantId}` : ''}${mode ? `:${mode}` : ''}`;
+}
+
 export type Exercise = {
   readonly id: string;
   readonly name: string;
@@ -110,6 +121,14 @@ export type Exercise = {
       readonly loadModes?: readonly [ExerciseLoadMode, ...ExerciseLoadMode[]];
     }
 );
+
+export function exerciseMuscleTargets(exercise: Exercise, variant?: ExerciseVariant) {
+  return {
+    primary: variant?.primaryMuscles ?? exercise.primaryMuscles,
+    secondPrimary: variant?.secondPrimaryMuscle ?? exercise.secondPrimaryMuscle,
+    secondary: variant?.secondaryMuscles ?? exercise.secondaryMuscles,
+  };
+}
 
 // Keep exercise and variant IDs stable when editing display names.
 export const exerciseCatalog: readonly Exercise[] = [
@@ -164,12 +183,17 @@ export const exerciseCatalog: readonly Exercise[] = [
   },
   {
     id: 'barbell-curl',
-    name: 'Barbell Curl',
+    name: 'Barbell Curl (Narrow Grip)',
+    aliases: ['Barbell Bicep Curl', 'Close-Grip Barbell Curl'],
     equipment: 'barbell',
-    variants: [
-      { id: 'narrow-grip', label: 'Narrow Grip' },
-      { id: 'wide-grip', label: 'Wide Grip' },
-    ],
+    primaryMuscles: ['biceps'],
+    secondaryMuscles: [],
+  },
+  {
+    id: 'barbell-curl-wide-grip',
+    name: 'Barbell Curl (Wide Grip)',
+    aliases: ['Barbell Bicep Curl'],
+    equipment: 'barbell',
     primaryMuscles: ['biceps'],
     secondaryMuscles: [],
   },
@@ -200,14 +224,19 @@ export const exerciseCatalog: readonly Exercise[] = [
   },
   {
     id: 'barbell-preacher-curl',
-    name: 'Barbell Preacher Curl',
-    aliases: ['Preacher Curl', 'Straight Bar Preacher Curl'],
+    name: 'Barbell Preacher Curl (Narrow Grip)',
+    aliases: ['Straight Bar Preacher Curl', 'Close-Grip Preacher Curl'],
     equipment: 'barbell',
     equipmentDetail: 'Preacher bench',
-    variants: [
-      { id: 'narrow-grip', label: 'Narrow Grip' },
-      { id: 'wide-grip', label: 'Wide Grip' },
-    ],
+    primaryMuscles: ['biceps'],
+    secondaryMuscles: [],
+  },
+  {
+    id: 'barbell-preacher-curl-wide-grip',
+    name: 'Barbell Preacher Curl (Wide Grip)',
+    aliases: ['Straight Bar Preacher Curl'],
+    equipment: 'barbell',
+    equipmentDetail: 'Preacher bench',
     primaryMuscles: ['biceps'],
     secondaryMuscles: [],
   },
@@ -433,12 +462,17 @@ export const exerciseCatalog: readonly Exercise[] = [
   },
   {
     id: 'dumbbell-curl',
-    name: 'Dumbbell Curl',
+    name: 'Dumbbell Curl (Narrow Grip)',
+    aliases: ['Dumbbell Bicep Curl', 'Close-Grip Dumbbell Curl'],
     equipment: 'dumbbells',
-    variants: [
-      { id: 'narrow-grip', label: 'Narrow Grip' },
-      { id: 'wide-grip', label: 'Wide Grip' },
-    ],
+    primaryMuscles: ['biceps'],
+    secondaryMuscles: [],
+  },
+  {
+    id: 'dumbbell-curl-wide-grip',
+    name: 'Dumbbell Curl (Wide Grip)',
+    aliases: ['Dumbbell Bicep Curl'],
+    equipment: 'dumbbells',
     primaryMuscles: ['biceps'],
     secondaryMuscles: [],
   },
@@ -805,24 +839,21 @@ export const exerciseCatalog: readonly Exercise[] = [
   },
   {
     id: 'seated-cable-row',
-    name: 'Seated Cable Row',
-    aliases: ['Close-Grip Seated Cable Row', 'Wide-Grip Cable Row'],
+    name: 'Seated Cable Row (Neutral Grip)',
+    aliases: ['Close-Grip Seated Cable Row'],
     equipment: 'cable',
-    variants: [
-      {
-        id: 'narrow-grip',
-        label: 'Close Grip',
-        attachment: 'close-neutral-grip-handle',
-      },
-      {
-        id: 'wide-grip',
-        label: 'Wide Grip',
-        attachment: 'wide-grip-straight-bar',
-        primaryMuscles: ['upper-back'],
-        secondPrimaryMuscle: 'rear-delts',
-      },
-    ],
+    attachment: 'close-neutral-grip-handle',
     primaryMuscles: ['lats'],
+    secondaryMuscles: ['biceps'],
+  },
+  {
+    id: 'seated-cable-row-wide-grip',
+    name: 'Seated Cable Row (Wide Grip)',
+    aliases: ['Wide-Grip Cable Row'],
+    equipment: 'cable',
+    attachment: 'wide-grip-straight-bar',
+    primaryMuscles: ['upper-back'],
+    secondPrimaryMuscle: 'rear-delts',
     secondaryMuscles: ['biceps'],
   },
   {
@@ -950,3 +981,19 @@ export const exerciseCatalog: readonly Exercise[] = [
     secondaryMuscles: [],
   },
 ];
+
+const exercisesById = new Map(exerciseCatalog.map((exercise) => [exercise.id, exercise]));
+
+export function workoutExerciseSelection(exerciseId?: string, variantId?: string, loadMode?: string): ExerciseSelection | undefined {
+  const exercise = exerciseId && exercisesById.get(exerciseId);
+  if (!exercise) return;
+  const variant = exercise.variants?.find((option) => option.id === variantId);
+  if ((exercise.variants || variantId) && !variant) return;
+  const mode = exercise.loadModes?.find((option) => option === loadMode);
+  if ((exercise.loadModes || loadMode) && !mode) return;
+  return { exerciseId: exercise.id, variantId: variant?.id, loadMode: mode };
+}
+
+export function isExerciseLoadMode(value: unknown): value is ExerciseLoadMode {
+  return value === 'bodyweight' || value === 'added-weight' || value === 'assisted';
+}
