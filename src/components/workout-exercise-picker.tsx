@@ -4,24 +4,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MuscleTargets, WorkoutButton, workoutStyles } from '@/components/workout-ui';
 import { colors } from '@/constants/theme';
-import {
-  exerciseCatalog, muscleGroupLabels, muscles, type Exercise, type ExerciseVariant, type MuscleGroup,
-} from '@/data/exercise-catalog';
+import { exerciseCatalog, type Exercise, type ExerciseVariant } from '@/data/exercise-catalog';
 import { getExerciseSetup } from '@/utils/workout';
 
 function normalizeSearch(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-const muscleGroups = Object.keys(muscleGroupLabels) as MuscleGroup[];
-const filters = ['all', ...muscleGroups] as const;
-
 const catalog = [...exerciseCatalog].sort((a, b) => a.name.localeCompare(b.name)).map((exercise) => ({
   exercise,
-  groups: exercise.group ? [exercise.group] : [
-    ...exercise.primaryMuscles,
-    ...(exercise.variants?.flatMap((variant) => variant.primaryMuscles ?? []) ?? []),
-  ].map((muscle) => muscles[muscle].group),
   search: normalizeSearch([
     exercise.name,
     ...(exercise.aliases ?? []),
@@ -38,14 +29,11 @@ export function WorkoutExercisePicker({ onAdd, disabled, onClose }: {
 }) {
   const { bottom } = useSafeAreaInsets();
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState<MuscleGroup | 'all'>('all');
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [variant, setVariant] = useState<ExerciseVariant>();
   const added = useRef(false);
   const terms = normalizeSearch(query).split(' ').filter(Boolean);
-  const results = catalog.filter(({ groups, search }) =>
-    (group === 'all' || groups.includes(group)) && terms.every((term) => search.includes(term)),
-  );
+  const results = catalog.filter(({ search }) => terms.every((term) => search.includes(term)));
   const contentStyle = [workoutStyles.content, { paddingBottom: bottom + 24 }];
 
   function addExercise() {
@@ -108,23 +96,9 @@ export function WorkoutExercisePicker({ onAdd, disabled, onClose }: {
                 onChangeText={setQuery}
                 style={workoutStyles.input}
               />
-              <Text style={workoutStyles.label}>Muscle group</Text>
-              <View style={workoutStyles.chips}>
-                {filters.map((filter) => (
-                  <Pressable
-                    key={filter}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: group === filter }}
-                    onPress={() => setGroup(filter)}
-                    style={[workoutStyles.chip, group === filter && workoutStyles.selectedChip]}
-                  >
-                    <Text style={workoutStyles.chipText}>{filter === 'all' ? 'All' : muscleGroupLabels[filter]}</Text>
-                  </Pressable>
-                ))}
-              </View>
             </View>
           }
-          ListEmptyComponent={<Text accessibilityLiveRegion="polite" style={workoutStyles.muted}>No exercises match these filters.</Text>}
+          ListEmptyComponent={<Text style={workoutStyles.muted}>No exercises match your search.</Text>}
           renderItem={({ item: { exercise: item } }) => (
             <Pressable
               accessibilityRole="button"
